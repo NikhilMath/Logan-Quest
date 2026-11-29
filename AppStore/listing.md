@@ -107,7 +107,7 @@ keywords.
 | --- | --- |
 | Support URL | https://github.com/NikhilMath/Logan-Quest/blob/main/AppStore/support.md |
 | Marketing URL | Leave blank (optional) |
-| Screenshots | The five in `AppStore/Screenshots`, in order (6.9" iPhone display; App Store Connect scales them for the smaller sizes) |
+| Screenshots | The five in `AppStore/Screenshots`, in order in the required **iPhone with Dynamic Island (medium display)** size (6.3", 1206×2622) |
 | iPhone Duo screenshots | The five in `AppStore/Screenshots/iPhone-Duo-outer` and the five in `AppStore/Screenshots/iPhone-Duo-inner`, in order, in the **iPhone Duo** section. These earn the "Made for iPhone Duo" badge. |
 | Copyright | `2026 Nikhil Math` |
 | Sign-in required | No (leave the user name and password blank: Sign in with Apple is optional) |

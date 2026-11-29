@@ -1,14 +1,15 @@
 #!/bin/bash
 # Takes the App Store screenshots and saves them in AppStore/Screenshots.
 #
-# Builds a Debug copy for the simulator, opens each screen on the biggest "Pro Max" iPhone
-# simulator (App Store Connect's 6.9-inch size) and saves a PNG of each. The status bar is left
+# Builds a Debug copy for the simulator, opens each screen on the newest plain "iPhone NN"
+# simulator (6.3-inch, 1206x2622: the iPhone size App Store Connect requires, "iPhone with
+# Dynamic Island (medium display)") and saves a PNG of each. The status bar is left
 # alone: it already shows full battery and the real time, which matches the finish time on the
 # complete and prize screens (and overriding it makes the simulator draw the Dynamic Island).
 # Needs no Apple account. Run it from anywhere in the repo:
 #
-#   Tools/screenshots.sh                       # picks the newest "iPhone NN Pro Max" simulator
-#   Tools/screenshots.sh "iPhone 16 Pro Max"   # or name one
+#   Tools/screenshots.sh               # picks the newest "iPhone NN" simulator
+#   Tools/screenshots.sh "iPhone 16"   # or name one
 #
 # Then upload them in App Store Connect → Logan Quest → Distribution → iOS App Version →
 # App Previews and Screenshots (drag them in, in order).
@@ -23,7 +24,7 @@ DD=/tmp/LoganQuest-DD
 APP="$DD/Build/Products/Debug-iphonesimulator/LoganQuest.app"
 
 devices=$(xcrun simctl list devices available)
-name="${1:-$(grep -oE 'iPhone [0-9]+ Pro Max' <<<"$devices" | sort -V | tail -1)}"
+name="${1:-$(grep -oE '^ +iPhone [0-9]+ \(' <<<"$devices" | grep -oE 'iPhone [0-9]+' | sort -V | tail -1)}"
 udid=$(grep -F "    $name (" <<<"$devices" | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)
 if [[ -z "$udid" ]]; then
   echo "No simulator called \"$name\". Pick one from: xcrun simctl list devices available" >&2
@@ -63,8 +64,8 @@ shot() {
 echo "Taking screenshots…"
 shot 1-quest-map 3 8 quest     # map tiles take a moment to load
 shot 2-riddle    3 5 stop
-shot 3-complete  5 5 complete
-shot 4-prize     5 6 prizeOpen # the box opens by itself after a second
+shot 3-complete  7 5 complete
+shot 4-prize     7 6 prizeOpen # the box opens by itself after a second
 shot 5-quests    3 5
 
 xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true

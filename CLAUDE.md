@@ -272,7 +272,7 @@ The app is set up in App Store Connect as **Logan Quest** (SKU `loganquests`).
 - **Redraw the TestFlight QR code** for a different link (it checks the new image scans):
   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift Tools/make_qr.swift <link> TestFlight/qr.png`.
 - **Retake the App Store screenshots:** `Tools/screenshots.sh` (any Mac, no Apple account). It
-  saves five 1320×2868 PNGs in `AppStore/Screenshots`; Nikhil uploads them in App Store Connect →
+  saves five 1206×2622 PNGs (the 6.3" size App Store Connect requires) in `AppStore/Screenshots`; Nikhil uploads them in App Store Connect →
   Distribution → App Previews and Screenshots. Retake them whenever a pictured screen changes.
   The iPhone Duo sets (`AppStore/Screenshots/iPhone-Duo-outer` and `-inner`) earn the "Made for
   iPhone Duo" badge (Nikhil wants it, 2026-11-29); the script can't fold the simulator, so retake
