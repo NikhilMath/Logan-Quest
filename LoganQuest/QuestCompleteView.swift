@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shown once every stop is unlocked. The pulsing seal and ticking clock show it's live, not a screenshot.
+/// Shown once every stop is unlocked. The pulsing seal shows it's live, not a screenshot.
 struct QuestCompleteView: View {
     let quest: Quest
     let route: Route
@@ -31,13 +31,7 @@ struct QuestCompleteView: View {
                     .font(.title3)
                     .multilineTextAlignment(.center)
 
-                VStack(spacing: 6) {
-                    Text("Finished \(finishedAt.formatted(date: .abbreviated, time: .shortened))")
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text("It's \(context.date.formatted(date: .omitted, time: .standard))")
-                            .monospacedDigit()
-                    }
-                }
+                Text("Finished \(finishedAt.formatted(date: .abbreviated, time: .shortened))")
                 .font(.headline)
                 .padding(.top, 8)
 

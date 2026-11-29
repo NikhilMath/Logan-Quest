@@ -3,7 +3,7 @@
 #
 # Builds a Debug copy for the simulator, opens each screen on the biggest "Pro Max" iPhone
 # simulator (App Store Connect's 6.9-inch size) and saves a PNG of each. The status bar is left
-# alone: it already shows full battery and the real time, which matches the ticking clock on the
+# alone: it already shows full battery and the real time, which matches the finish time on the
 # complete and prize screens (and overriding it makes the simulator draw the Dynamic Island).
 # Needs no Apple account. Run it from anywhere in the repo:
 #

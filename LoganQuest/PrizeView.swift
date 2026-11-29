@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The quest's prize box. It stays locked until every stop is found; then a tap sends the lid
-/// flying and the prize rises out. The spinning rays and ticking clock show it's live, not a screenshot.
+/// flying and the prize rises out. The spinning rays show it's live, not a screenshot.
 struct PrizeView: View {
     let quest: Quest
     let route: Route
@@ -175,10 +175,6 @@ struct PrizeView: View {
         VStack(spacing: 4) {
             Text("\(account.name ?? "You") finished \(quest.title)\(quest.hasDifficulties ? " on \(route.difficulty.title)" : "")")
             Text(finishedAt.formatted(date: .abbreviated, time: .shortened))
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text("It's \(context.date.formatted(date: .omitted, time: .standard))")
-                    .monospacedDigit()
-            }
         }
         .font(.subheadline.weight(.semibold))
         .multilineTextAlignment(.center)
