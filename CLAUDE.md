@@ -66,12 +66,12 @@ something that doesn't build.
   stops and prize box, and everywhere else uses Easy. Keep them that way until Nikhil says one
   is ready; to open it, delete its `isComingSoon: true` and update the App Store drafts in
   `AppStore/`, which leave Medium and Hard out of the listing for now.
-- Downtown Logan's prize box holds a generic coupon that reads "Your Business" and "Your offer
-  here", so Nikhil can pitch it to more than one Logan business (he asked for this on
-  2026-11-21, replacing the Handles coupon). Don't put in a business's name, offer or terms
-  until Nikhil says which business signed on and what was agreed, and don't add rewards unasked.
-  The pitch coupon (`Partners/coupon.png`) and `CouponView` show the same thing: keep them
-  matching.
+- Downtown Logan's prize box holds its badge (`.badge(symbol:)`) for the App Store launch,
+  since no business has signed on yet (Nikhil chose this on 2026-11-29). The generic pitch
+  coupon (`Partners/coupon.png`, "Your Business" / "Your offer here") is for pitching Logan
+  businesses. Don't put a business's coupon in the app until Nikhil says which business signed
+  on and what was agreed, and don't add rewards unasked. When one does, the prize becomes
+  `.coupon(…)`, drawn by `CouponView`; keep it matching the pitch coupon.
 - Progress: `ProgressStore` (UserDefaults, plus iCloud key-value storage while signed in with
   Apple). Resets are timestamps so they win over stale copies on other devices. Keep
   `ProgressStore.merge` symmetric.
@@ -263,7 +263,7 @@ The app is set up in App Store Connect as **Logan Quest** (SKU `loganquests`).
   answer away in either. List every spelling to accept in `acceptedAnswers`. Matching already
   ignores case, punctuation, accents and a leading "the".
 - **Put a business on the coupon** (only once Nikhil says who signed on and gives the agreed
-  wording): set `business` and `offer`, and any new `terms` or `lastDay`, in the `prize` in
+  wording): make the `prize` a `.coupon(Coupon(…))` with its `business` and `offer`, `terms` and last day, in the `prize` in
   `Quest.swift` (and its `title` and `detail`), make the same changes in
   `Partners/make_coupon.py`, then redraw the pitch coupon:
   `python3 Partners/make_coupon.py Partners/coupon.png`.
@@ -274,9 +274,13 @@ The app is set up in App Store Connect as **Logan Quest** (SKU `loganquests`).
 - **Retake the App Store screenshots:** `Tools/screenshots.sh` (any Mac, no Apple account). It
   saves five 1320×2868 PNGs in `AppStore/Screenshots`; Nikhil uploads them in App Store Connect →
   Distribution → App Previews and Screenshots. Retake them whenever a pictured screen changes.
-- **Before launch** (open items): real riddles for the Medium and Hard stops, checking the map pins, timing the walk, a
-  business and offer for the coupon, then retaking the screenshots and filling in the App
-  Store listing. The README's "Before launch" section has the details.
+  The iPhone Duo sets (`AppStore/Screenshots/iPhone-Duo-outer` and `-inner`) earn the "Made for
+  iPhone Duo" badge (Nikhil wants it, 2026-11-29); the script can't fold the simulator, so retake
+  those by hand as the README's "App Store screenshots" section says, and keep them current too.
+- **After launch** (open items): version 1.0 went to App Review on 2026-11-29 with Easy and
+  the badge prize. Still to do: real riddles for the Medium and Hard stops (then open them),
+  checking the map pins, timing the walk, and a business and offer for the coupon. The README's
+  "Before launch" section has the details.
 - **App Store listing:** the drafts are in `AppStore/` (`listing.md`, `review-notes.md`, and the
   public `privacy.md` and `support.md` that the Privacy Policy and Support URLs point to).
   When a change affects what they say (what the app saves, the stops, walking times, the

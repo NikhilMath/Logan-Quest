@@ -197,18 +197,14 @@ extension Quest {
                 isComingSoon: true
             ),
         ],
-        // A generic coupon for pitching to Logan businesses. Once one signs on, put in its
-        // name and the agreed offer (and `terms`, if they change). The pitch coupon in
-        // Partners shows the same thing, so keep the two matching.
+        // The App Store launch has no business on board yet, so the prize box holds the
+        // quest's badge (Nikhil chose this on 2026-11-29). Once a business signs on, swap this
+        // for `.coupon(Coupon(business:offer:terms:goodThrough:))` with its name and the agreed
+        // offer, and keep the pitch coupon in Partners matching.
         prize: Prize(
-            title: "Local business coupon",
-            detail: "Show this screen at the counter. The ticking clock shows it's not a screenshot.",
-            item: .coupon(Coupon(
-                business: "Your Business",
-                offer: "Your offer here",
-                terms: "One per player",
-                goodThrough: DateComponents(year: 2026, month: 12, day: 31)
-            ))
+            title: "Downtown Logan badge",
+            detail: "It's saved under My Progress, and it stays even if you reset and play again.",
+            item: .badge(symbol: "building.columns.fill")
         ),
         badgeSymbol: "building.columns.fill"
     )

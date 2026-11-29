@@ -20,9 +20,9 @@ order, and the loop ends back where it started.
 Not yet. They're coming soon. Once they open, the stops you've found on Easy will count on them
 too.
 
-**How do I use the coupon?**
-Open the prize box and show the coupon at the business's counter before the date on it. The
-clock on the coupon ticks, which shows it's the app and not a screenshot.
+**What's in the prize box?**
+Your Downtown Logan badge. It's saved under **My Progress**, and it stays even if you reset
+your progress and play again.
 
 **How do I keep my progress on a new iPhone?**
 Tap **Sign in with Apple** in the app on both iPhones, using the same Apple Account, with

@@ -33,11 +33,6 @@ Sign in with Apple, iCloud and the map in the app are provided by Apple. The **W
 Directions** button opens the Apple Maps app. Apple handles the data those services use under
 [Apple's Privacy Policy](https://www.apple.com/legal/privacy/).
 
-## The prize coupon
-
-Showing the coupon at a business's counter shares only what's on your screen. The app doesn't
-tell the business, or us, who you are or that you redeemed it.
-
 ## Children
 
 Logan Quest is for all ages. Because it doesn't collect information from anyone, it doesn't

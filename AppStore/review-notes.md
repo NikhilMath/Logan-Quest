@@ -1,7 +1,7 @@
 # Notes for App Review (draft)
 
 Paste the text in the box into App Store Connect → Logan Quest → the version's **App Review
-Information → Notes**. **Fill in** the business's name before submitting.
+Information → Notes**. It's ready to paste as is.
 
 The reviewer can't walk around Logan, so the notes tell them how to unlock stops from anywhere.
 Typing `Nikhil` works for them because App Review builds run in the same sandbox as TestFlight
@@ -17,7 +17,7 @@ A QUICK WAY THROUGH THE APP
 1. On the home screen, tap Downtown Logan.
 2. Leave the difficulty on Easy (7 stops). Medium and Hard say "Coming Soon" and can't be played yet.
 3. Tap a stop, type Nikhil and tap Unlock. Do the same for the other six stops.
-4. After the last stop, the Quest complete screen opens. Tap "Open your prize box", then tap the box to see the coupon.
+4. After the last stop, the Quest complete screen opens. Tap "Open your prize box", then tap the box to see the badge inside.
 5. Back on the home screen, tap My Progress to see the badge you earned, and the Reset options.
 
 SIGN IN WITH APPLE IS OPTIONAL
@@ -27,5 +27,5 @@ LOCATION
 The app doesn't use location services. The Walking Directions button opens Apple Maps.
 
 THE PRIZE
-Every player who finds all the stops on a route gets the same coupon from [BUSINESS], a business in Logan, which agreed to the offer shown. It's redeemed in person by showing the screen at the counter. It isn't a contest, sweepstakes or drawing, nothing is bought in the app, and Apple is not a sponsor.
+Every player who finds all the stops on a route earns the same badge, saved in the app under My Progress. It isn't a contest, sweepstakes or drawing, and nothing is bought in the app.
 ```

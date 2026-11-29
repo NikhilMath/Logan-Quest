@@ -1,12 +1,13 @@
 # App Store listing (draft)
 
 Everything to fill in under App Store Connect → Logan Quest → Distribution before submitting
-the first version for review. The text is ready to paste. Lines marked **Fill in** need a
-decision from Nikhil first.
+the first version for review. The text is ready to paste.
 
-**Don't submit until the riddles and the coupon are real.** Apple rejects apps with
-placeholder content, and both the "Practice riddle:" stops and the "Your Business / Your offer
-here" coupon count. Retake the screenshots after that (`Tools/screenshots.sh`).
+Version 1.0 launches with Easy only (its seven riddles are real; Medium and Hard say "Coming
+Soon") and the Downtown Logan badge as the prize, since no business has signed on for the
+coupon yet (Nikhil chose this on 2026-11-29). When a business does, put its coupon back in the
+prize box and update the description, review notes, support page, privacy policy and content
+rights answer below in the same commit.
 
 Character limits are App Store Connect's. Everything below fits.
 
@@ -18,7 +19,7 @@ Character limits are App Store Connect's. Everything below fits.
 | Subtitle (30) | Scavenger hunts in Logan, Utah |
 | Primary category | Travel |
 | Secondary category | Entertainment |
-| Content rights | No third-party content for now. Once a business is on the coupon, answer **Yes**: it's their name, shown with their permission. |
+| Content rights | **No**, it doesn't contain third-party content. Once a business is on a coupon, answer **Yes**: it's their name, shown with their permission. |
 | Age rating | 4+ (answers below) |
 | Privacy Policy URL | https://github.com/NikhilMath/Logan-Quest/blob/main/AppStore/privacy.md |
 
@@ -34,7 +35,7 @@ Apple's questionnaire comes out at 4+ with these answers:
 - Unrestricted web access: **No**. Walking Directions opens the Apple Maps app; there's no
   browser in the app.
 - User-generated content, messaging and chat: **No**
-- Advertising: **No**. The coupon is the prize for finishing; there are no ads or ad networks.
+- Advertising: **No**. There are no ads or ad networks.
 - Violence, profanity, sexual content, horror, alcohol, tobacco and drugs, mature themes,
   medical or wellness content: **None**
 - Gambling, simulated gambling, loot boxes: **No / None**
@@ -70,8 +71,7 @@ Walk downtown Logan, solve a riddle at every stop, and open the prize box at the
 
 ### Description (4000)
 
-**Fill in** the business and offer in the PRIZE BOX paragraph once one signs on, and change
-the walking times if the timed walks come out different from Apple Maps' estimates. Medium and
+Change the walking times if the timed walks come out different from Apple Maps' estimates. Medium and
 Hard are left out while the app says they're coming soon; add them back once they open.
 
 ```
@@ -83,10 +83,7 @@ DOWNTOWN LOGAN
 Start and finish at the Logan Tabernacle: 7 stops, about 20 minutes. Along the way you'll pass the Old Cache County Courthouse, Laub Plaza, the Lucky Slice Mural, Center Street, the Thatcher-Young Mansion and the Ellen Eccles Theatre.
 
 THE PRIZE BOX
-Find every stop on your route and the prize box opens. Inside is a coupon from [BUSINESS]: [OFFER]. Show it at the counter. The ticking clock on it shows it's not a screenshot.
-
-BADGES
-Earn a badge when you finish. Badges stay, even if you reset your progress and play again.
+Find every stop on your route and the prize box opens to reveal your Downtown Logan badge. Badges stay, even if you reset your progress and play again.
 
 YOUR PROGRESS
 • See every stop on a map, and get walking directions to it in Apple Maps.
@@ -110,9 +107,10 @@ keywords.
 | --- | --- |
 | Support URL | https://github.com/NikhilMath/Logan-Quest/blob/main/AppStore/support.md |
 | Marketing URL | Leave blank (optional) |
-| Screenshots | The five in `AppStore/Screenshots`, in order, retaken once the riddles and coupon are real |
-| Copyright | **Fill in:** `2026` and your name (or your company's) |
+| Screenshots | The five in `AppStore/Screenshots`, in order (6.9" iPhone display; App Store Connect scales them for the smaller sizes) |
+| iPhone Duo screenshots | The five in `AppStore/Screenshots/iPhone-Duo-outer` and the five in `AppStore/Screenshots/iPhone-Duo-inner`, in order, in the **iPhone Duo** section. These earn the "Made for iPhone Duo" badge. |
+| Copyright | `2026 Nikhil Math` |
 | Sign-in required | No (leave the user name and password blank: Sign in with Apple is optional) |
-| App Review contact | **Fill in:** your name and phone, and erulemath@gmail.com (only Apple sees these) |
+| App Review contact | Nikhil Math, his phone number, and erulemath@gmail.com (only Apple sees these) |
 | App Review notes | Paste the text from `AppStore/review-notes.md` |
-| Version release | **Manually release this version**, so the app goes live when the business is ready |
+| Version release | **Automatically release this version** as soon as it's approved |
