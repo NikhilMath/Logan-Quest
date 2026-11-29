@@ -241,6 +241,22 @@ The app is set up in App Store Connect as **Logan Quest** (SKU `loganquests`).
   in practice means Nikhil's. To reach the public link, Nikhil then adds the build under
   TestFlight → **Public** → Builds → **+**, and it waits for Beta App Review.
 
+## Shipping to the App Store
+
+Version 1.22 was submitted for App Review on 2026-11-29 (US only, free, released automatically
+once approved). For the next version:
+
+- **Xcode Cloud builds can't go to the App Store.** The Default workflow's builds are "internal
+  testing only" in App Store Connect, so the build picker greys them out. Make the App Store
+  build with `Tools/release.sh <version>` on Nikhil's Mac (.1 above the newest build in
+  TestFlight); those come out App Store eligible.
+- Under Distribution → the iOS version, set **Version** to that same number and save before
+  picking the build, or it stays greyed out.
+- Everything else is pasted from `AppStore/listing.md` and `AppStore/review-notes.md`. The
+  screenshots (`AppStore/Screenshots`, plus the two iPhone Duo sets) have to be uploaded by hand
+  with the page's **Upload** button: the browser pane can't pick local files.
+- Then **Add for Review** → **Submit for Review**.
+
 ## Everyday tasks
 
 - **Add a quest:** add a `Quest` to `Quest.all` in `LoganQuest/Quest.swift`, with its `routes`,
@@ -277,7 +293,7 @@ The app is set up in App Store Connect as **Logan Quest** (SKU `loganquests`).
   The iPhone Duo sets (`AppStore/Screenshots/iPhone-Duo-outer` and `-inner`) earn the "Made for
   iPhone Duo" badge (Nikhil wants it, 2026-11-29); the script can't fold the simulator, so retake
   those by hand as the README's "App Store screenshots" section says, and keep them current too.
-- **After launch** (open items): version 1.0 went to App Review on 2026-11-29 with Easy and
+- **After launch** (open items): version 1.22 went to App Review on 2026-11-29 with Easy and
   the badge prize. Still to do: real riddles for the Medium and Hard stops (then open them),
   checking the map pins, timing the walk, and a business and offer for the coupon. The README's
   "Before launch" section has the details.
