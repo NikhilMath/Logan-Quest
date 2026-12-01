@@ -2,7 +2,7 @@
   "name": "logan-quests-pass-server",
   "private": true,
   "type": "module",
-  "description": "Signs Apple Wallet coupons for Logan Quests and lets shop staff redeem them.",
+  "description": "Signs Apple Wallet coupons for Logan Quest and lets shop staff redeem them.",
   "engines": {
     "node": "22.x"
   },

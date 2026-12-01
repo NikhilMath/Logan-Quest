@@ -47,7 +47,7 @@ export function configFromEnv(env = process.env) {
 
   return {
     passTypeId: env.PASS_TYPE_ID,
-    // Logan Quests on the App Store (apps.apple.com/app/id6837729579). Public, so it has a default.
+    // Logan Quest on the App Store (apps.apple.com/app/id6837729579). Public, so it has a default.
     appStoreId: Number(env.APP_STORE_ID ?? 6837729579),
     teamId: env.TEAM_ID,
     publicUrl,

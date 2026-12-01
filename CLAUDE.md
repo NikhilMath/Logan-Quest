@@ -277,12 +277,12 @@ can still be done ahead of time. Steps 7–8 wait for a business.
 
    ```bash
    mkdir -p ~/LoganQuestPass && cd ~/LoganQuestPass
-   openssl req -new -newkey rsa:2048 -nodes -keyout pass-key.pem -out pass.csr -subj "/CN=Logan Quests coupons"
+   openssl req -new -newkey rsa:2048 -nodes -keyout pass-key.pem -out pass.csr -subj "/CN=Logan Quest coupons"
    ```
 
 2. **(he runs it) Register the Pass Type ID and get its certificate.** Go to
    https://developer.apple.com/account/resources/identifiers/list/passTypeId and click **+**.
-   Choose **Pass Type IDs**, with description `Logan Quests coupons` and identifier
+   Choose **Pass Type IDs**, with description `Logan Quest coupons` and identifier
    `pass.com.nikhilmath.loganquest.coupon`, and register it. Then open the Pass Type ID, click
    **Create Certificate**, upload `~/LoganQuestPass/pass.csr`, and download `pass.cer` into
    `~/LoganQuestPass`. Then convert and check it:

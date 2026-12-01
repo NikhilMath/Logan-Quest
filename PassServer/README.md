@@ -56,7 +56,7 @@ Limits:
 | `PUBLIC_URL` | Optional. Defaults to the Vercel production URL. Set it if you add a custom domain. |
 | `SUPPORT_CONTACT` | Optional. Who shops contact about a lost PIN, such as an email address. It's printed on the shop guide. |
 | `ALERT_WEBHOOK_URL` | Optional. A Slack or Discord webhook that hears about a wave of wrong PINs. |
-| `APP_STORE_ID` | Optional. Defaults to Logan Quests' App Store ID, 6837729579, which links the pass back to the app. |
+| `APP_STORE_ID` | Optional. Defaults to Logan Quest's App Store ID, 6837729579, which links the pass back to the app. |
 
 `COUPONS` looks like this:
 
@@ -98,14 +98,14 @@ its value. The Vercel logs show it too.
 
 1. Go to [developer.apple.com](https://developer.apple.com/account/resources/identifiers/list/passTypeId),
    then **Identifiers**, then **+**, then **Pass Type IDs**. Enter the description
-   `Logan Quests coupons` and the identifier `pass.com.nikhilmath.loganquest.coupon`. Register it.
+   `Logan Quest coupons` and the identifier `pass.com.nikhilmath.loganquest.coupon`. Register it.
 2. Make a private key and a certificate request on your Mac. The key never leaves your Mac, except
    to go into Vercel:
 
    ```bash
    mkdir -p ~/LoganQuestPass && cd ~/LoganQuestPass
    openssl req -new -newkey rsa:2048 -nodes -keyout pass-key.pem -out pass.csr \
-     -subj "/CN=Logan Quests coupons"
+     -subj "/CN=Logan Quest coupons"
    ```
 
 3. Back on the website, click the Pass Type ID, then **Create Certificate**. Upload `pass.csr`, then
@@ -205,7 +205,7 @@ xcrun simctl launch booted com.nikhilmath.loganquest -LQScreen prizeOpen -LQFoun
 
 ## Not done yet
 
-- **App Attest.** The server can't yet tell a real Logan Quests install from a script that makes
+- **App Attest.** The server can't yet tell a real Logan Quest install from a script that makes
   up install IDs, so it relies on the per-network limit. App Attest would close that gap, but it
   needs the App Attest entitlement, which is a change to the app's entitlements.
 - **Proof the quest was finished.** The server trusts the app on this. App Attest is the first step

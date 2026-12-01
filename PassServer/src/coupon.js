@@ -84,9 +84,9 @@ export function couponPassJson({ record, coupon, redemption, config }) {
     passTypeIdentifier: config.passTypeId,
     teamIdentifier: config.teamId,
     serialNumber: record.serial,
-    organizationName: 'Logan Quests',
-    description: `${coupon.business} coupon from Logan Quests`,
-    logoText: 'Logan Quests',
+    organizationName: 'Logan Quest',
+    description: `${coupon.business} coupon from Logan Quest`,
+    logoText: 'Logan Quest',
     foregroundColor: CREAM,
     labelColor: GOLD,
     backgroundColor: NAVY,
@@ -95,14 +95,14 @@ export function couponPassJson({ record, coupon, redemption, config }) {
     webServiceURL: `${config.publicUrl}/passkit`,
     authenticationToken: record.token,
     sharingProhibited: true,
-    // Links the pass back to Logan Quests on the App Store.
+    // Links the pass back to Logan Quest on the App Store.
     ...(config.appStoreId ? { associatedStoreIdentifiers: [config.appStoreId] } : {}),
     // Near the shop, the coupon shows up on the lock screen.
     ...(coupon.latitude !== undefined && !redemption ? {
       locations: [{
         latitude: coupon.latitude,
         longitude: coupon.longitude,
-        relevantText: `Your ${coupon.business} coupon from Logan Quests`,
+        relevantText: `Your ${coupon.business} coupon from Logan Quest`,
       }],
     } : {}),
     barcodes: [{

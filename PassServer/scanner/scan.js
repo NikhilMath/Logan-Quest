@@ -45,7 +45,7 @@
       used: ['bad', `Already used${view.redeemedAt ? ` ${when(view.redeemedAt)}` : ''}. Don't accept it.`],
       expired: ['bad', "This coupon has expired. Don't accept it."],
       otherShop: ['bad', `This coupon is for ${view.business}, not this shop.`],
-      notFound: ['bad', "That isn't a Logan Quests coupon. Don't accept it."],
+      notFound: ['bad', "That isn't a Logan Quest coupon. Don't accept it."],
       error: ['bad', "Couldn't check that code. Check your connection and try again."],
     };
     const [kind, text] = messages[view.state] ?? messages.error;
@@ -87,7 +87,7 @@
       if (found) {
         const code = codeFrom(found.data);
         if (code) { scanning = false; check(code); return; }
-        $('hint').textContent = "That QR code isn't a Logan Quests coupon.";
+        $('hint').textContent = "That QR code isn't a Logan Quest coupon.";
       }
     }
     requestAnimationFrame(tick);

@@ -10,7 +10,7 @@ function page(title, body, head = '') {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${esc(title)} · Logan Quests</title>
+<title>${esc(title)} · Logan Quest</title>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">${head}
 <style>
   :root { color-scheme: light dark; --navy: #163858; --gold: #f7bd34; --cream: #fbf3e2; --ok: #1f7a3a; --bad: #b3261e; }
@@ -30,7 +30,7 @@ function page(title, body, head = '') {
   code { font-size: 17px; }
 </style>
 </head>
-<body><main><div class="brand">LOGAN QUESTS · COUPON CHECK</div>${body}</main></body>
+<body><main><div class="brand">LOGAN QUEST · COUPON CHECK</div>${body}</main></body>
 </html>`;
 }
 
@@ -205,7 +205,7 @@ export function guidePage({ publicUrl, offers = [], contact }) {
     .meta { font-size: 9.5pt; }
   }
 </style>
-<h1>How to redeem Logan Quests coupons</h1>
+<h1>How to redeem Logan Quest coupons</h1>
 <p class="meta">Players earn your coupon by finishing a walking quest downtown. Each player gets one code, and each code works once.</p>
 ${offers.length ? `<div class="box">${offers.map((o) => `<b>Your coupon:</b> ${esc(o.offer)} · ${esc(o.terms)} · good through ${esc(o.lastDay)}`).join('<br>')}</div>` : ''}
 
@@ -218,8 +218,8 @@ ${step(3, 'Sign in with your shop PIN', 'It stays signed in for 90 days. Keep th
 
 <h2>AT THE COUNTER (STAFF)</h2>
 <ol>
-${step(1, 'The customer shows their code', 'A QR code in the Logan Quests app or in Apple Wallet.')}
-${step(2, 'Open the Logan Quests scanner and point it at the code', 'Use the scanner, not the regular camera app.')}
+${step(1, 'The customer shows their code', 'A QR code in the Logan Quest app or in Apple Wallet.')}
+${step(2, 'Open the Logan Quest scanner and point it at the code', 'Use the scanner, not the regular camera app.')}
 ${step(3, 'Green? Tap Redeem coupon, then give the reward', "Ring it up the way you ring up any comp or discount.")}
 </ol>
 
@@ -230,7 +230,7 @@ ${step(3, 'Green? Tap Redeem coupon, then give the reward', "Ring it up the way 
   <div class="red"><b>Already used</b><br>Don't accept it.</div>
   <div class="red"><b>Expired</b><br>Don't accept it.</div>
   <div class="red"><b>For another shop</b><br>Don't accept it here.</div>
-  <div class="red"><b>Not a Logan Quests coupon</b><br>Don't accept it.</div>
+  <div class="red"><b>Not a Logan Quest coupon</b><br>Don't accept it.</div>
 </div>
 
 <h2>GOOD TO KNOW</h2>

@@ -158,7 +158,7 @@ export function createApp({
       const n = await store.incr(key);
       if (n === 1) await store.expire(key, LIMITS.lockSeconds);
       if (key === everywhere[0] && n === limit) {
-        const message = `Logan Quests: ${limit} wrong shop PINs in 15 minutes. PIN entry is paused for 15 minutes. If this keeps happening, someone may be guessing PINs.`;
+        const message = `Logan Quest: ${limit} wrong shop PINs in 15 minutes. PIN entry is paused for 15 minutes. If this keeps happening, someone may be guessing PINs.`;
         log.error?.(message);
         try { await alert(message); } catch (error) { log.error?.(`Alert failed: ${error.message}`); }
       }
