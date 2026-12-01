@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { buildPkpass } from './pkpass.js';
 import { couponPassJson, isExpired, loganMonth, previousMonth } from './coupon.js';
 import {
-  lookupPage, notFoundPage, redeemPage, scanLoginPage, scannerPage, shopLoginPage, shopStatsPage,
+  guidePage, lookupPage, notFoundPage, redeemPage, scanLoginPage, scannerPage, shopLoginPage, shopStatsPage,
 } from './pages.js';
 import { JS_QR, SCANNER_JS, IMAGES } from './assets.js';
 
@@ -536,6 +536,11 @@ export function createApp({
         return send(res, 200, body, { 'content-type': type, 'cache-control': 'public, max-age=3600' });
       }
 
+      if (path === '/guide' && method === 'GET') {
+        const shop = await signedInShop(req);
+        const offers = shop ? Object.values(config.coupons).filter((c) => c.shop === shop) : [];
+        return html(res, 200, guidePage({ publicUrl: config.publicUrl, offers, contact: config.supportContact }));
+      }
       if (path === '/scan') {
         if (method !== 'GET') return send(res, 405);
         const shop = await signedInShop(req);

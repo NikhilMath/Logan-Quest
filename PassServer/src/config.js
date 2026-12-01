@@ -61,6 +61,8 @@ export function configFromEnv(env = process.env) {
     storeToken,
     // Optional: a Slack or Discord webhook that hears about a wave of wrong PINs.
     alertWebhookUrl: env.ALERT_WEBHOOK_URL || undefined,
+    // Optional: who shops contact about a lost PIN, printed on the shop guide.
+    supportContact: env.SUPPORT_CONTACT || undefined,
   };
 }
 

@@ -138,3 +138,16 @@ describe('campaigns', () => {
     assert.equal((await (await scan(server.base, 'redeem', second.code, cookie)).json()).state, 'redeemed');
   });
 });
+
+describe('shop guide', () => {
+  test('explains setup and redeeming with this server address; a signed-in shop sees its offer', async () => {
+    const page = await (await fetch(`${server.base}/guide`)).text();
+    assert.match(page, /passes\.example\.test\/scan/);
+    assert.match(page, /passes\.example\.test\/shop/);
+    assert.match(page, /Add to Home Screen/);
+    assert.match(page, /Don't accept a screenshot/);
+    assert.doesNotMatch(page, /Your coupon:/);
+    const { cookie } = await signIn(server.base, PIN);
+    assert.match(await (await fetch(`${server.base}/guide`, { headers: { cookie } })).text(), /Your coupon:<\/b> Free test item/);
+  });
+});

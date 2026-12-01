@@ -135,7 +135,7 @@ ${message ? `<div class="banner bad">${esc(message)}</div>` : ''}
 <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" required autofocus>
 <button type="submit">Sign in</button>
 </form>
-<p class="meta" style="margin-top:22px">Tip: in Safari, tap Share, then Add to Home Screen, so the scanner opens like an app.</p>`);
+<p class="meta" style="margin-top:22px">Tip: in Safari, tap Share, then Add to Home Screen, so the scanner opens like an app. <a style="color:inherit" href="/guide">How it works</a></p>`);
 }
 
 /** The scanner: the camera reads a customer's code, and one tap redeems it. Script in scanner/scan.js. */
@@ -163,7 +163,83 @@ export function scannerPage({ business }) {
   <button id="redeem" type="button">Redeem coupon</button>
   <button id="next" type="button" class="secondary">Scan the next one</button>
 </div>
-<div class="meta" style="margin-top:26px;display:flex;gap:18px;align-items:center"><a style="color:inherit" href="/shop">Your numbers</a>
+<div class="meta" style="margin-top:26px;display:flex;gap:18px;align-items:center"><a style="color:inherit" href="/shop">Your numbers</a><a style="color:inherit" href="/guide">How it works</a>
 <form method="post" action="/scan/logout" style="margin:0"><button class="linkbtn" type="submit">Sign out</button></form></div>`,
   '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><script src="/jsqr.js" defer></script><script src="/scan.js" defer></script>');
+}
+
+/**
+ * The one-page shop guide at /guide: setting up the scanner and redeeming at the counter. Prints
+ * on one page. A signed-in shop phone also sees its own offer.
+ */
+export function guidePage({ publicUrl, offers = [], contact }) {
+  const host = publicUrl.replace(/^https?:\/\//, '');
+  const step = (n, title, text) => `<li><span class="n">${n}</span><div><b>${title}</b><br>${text}</div></li>`;
+  return page('Shop guide', `<style>
+  main { max-width: 720px; }
+  h1 { font-size: 34px; }
+  h2 { font-size: 20px; margin: 26px 0 10px; color: var(--gold); letter-spacing: .04em; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: 14px; align-items: flex-start; margin: 0 0 14px; font-size: 18px; }
+  .n { flex: 0 0 34px; height: 34px; border-radius: 17px; background: var(--gold); color: var(--navy); font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .url { font-family: Menlo, monospace; font-size: 20px; font-weight: 700; color: var(--gold); word-break: break-all; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; font-size: 17px; }
+  .red { border-left: 6px solid var(--bad); padding-left: 10px; }
+  .green { border-left: 6px solid var(--ok); padding-left: 10px; }
+  .box { border: 2px solid rgba(255,255,255,.2); border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
+  @media print {
+    @page { size: letter; margin: 0.5in; }
+    :root { --navy: #fff; --cream: #111; --gold: #8a5a00; }
+    body { background: #fff; color: #111; font-size: 12pt; }
+    main { padding: 0; max-width: none; }
+    .brand { color: #8a5a00; }
+    .n { background: #111; color: #fff; }
+    .box { border-color: #999; }
+    .noprint { display: none; }
+    h1 { font-size: 20pt; margin: 4px 0 2px; }
+    h2 { font-size: 11pt; margin: 14px 0 6px; }
+    li { font-size: 10.5pt; margin: 0 0 7px; gap: 10px; }
+    .n { flex-basis: 22px; height: 22px; font-size: 10pt; }
+    .url { font-size: 11pt; }
+    .grid { font-size: 10pt; gap: 6px 14px; }
+    .meta { font-size: 9.5pt; }
+  }
+</style>
+<h1>How to redeem Logan Quests coupons</h1>
+<p class="meta">Players earn your coupon by finishing a walking quest downtown. Each player gets one code, and each code works once.</p>
+${offers.length ? `<div class="box">${offers.map((o) => `<b>Your coupon:</b> ${esc(o.offer)} · ${esc(o.terms)} · good through ${esc(o.lastDay)}`).join('<br>')}</div>` : ''}
+
+<h2>SET UP ONCE (MANAGER)</h2>
+<ol>
+${step(1, 'Open the scanner on the counter phone or iPad', `<span class="url">${esc(host)}/scan</span>`)}
+${step(2, 'Add it to the home screen', 'In Safari, tap Share, then Add to Home Screen. It opens like an app.')}
+${step(3, 'Sign in with your shop PIN', 'It stays signed in for 90 days. Keep the PIN to yourself; staff never need it.')}
+</ol>
+
+<h2>AT THE COUNTER (STAFF)</h2>
+<ol>
+${step(1, 'The customer shows their code', 'A QR code in the Logan Quests app or in Apple Wallet.')}
+${step(2, 'Open the Logan Quests scanner and point it at the code', 'Use the scanner, not the regular camera app.')}
+${step(3, 'Green? Tap Redeem coupon, then give the reward', "Ring it up the way you ring up any comp or discount.")}
+</ol>
+
+<h2>WHAT THE SCANNER SAYS</h2>
+<div class="grid">
+  <div class="green"><b>Good to use</b><br>Tap Redeem coupon.</div>
+  <div class="green"><b>✓ Redeemed</b><br>Give the reward.</div>
+  <div class="red"><b>Already used</b><br>Don't accept it.</div>
+  <div class="red"><b>Expired</b><br>Don't accept it.</div>
+  <div class="red"><b>For another shop</b><br>Don't accept it here.</div>
+  <div class="red"><b>Not a Logan Quests coupon</b><br>Don't accept it.</div>
+</div>
+
+<h2>GOOD TO KNOW</h2>
+<ol>
+${step('!', "Don't accept a screenshot of a “redeemed” page", 'Only the scanner on your own phone can say a coupon is good.')}
+${step('?', "QR code won't scan?", 'Type the 12-character code printed under it into the scanner.')}
+${step('…', 'No signal?', "Write the code down and redeem it once you're back online. If it then says Already used, it was used before.")}
+${step('#', 'See your numbers', `Coupons given out and redeemed, by month: <span class="url">${esc(host)}/shop</span>`)}
+</ol>
+${contact ? `<p class="meta" style="margin-top:20px">Questions or a lost PIN: ${esc(contact)}</p>` : ''}
+<p class="meta noprint" style="margin-top:18px">Print this page and keep it by the register.</p>`);
 }

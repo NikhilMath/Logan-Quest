@@ -27,6 +27,7 @@ Shop ──────────────────▶ /shop ──PIN�
 | `GET /r/<code>` | Staff, by scanning the QR code | Shows the coupon and whether it's ready, used or expired. |
 | `POST /r/<code>` | Staff, entering the shop PIN | Redeems it exactly once (a Redis `SET NX`, so two phones can't both win), then tells Wallet to update. |
 | `GET /r` | Staff | A box for typing the code printed under the QR code. |
+| `/guide` | Each shop | A one-page guide to setting up the scanner and redeeming, with this server's address filled in. It prints on one letter page; keep it by the register. |
 | `/scan` | Each shop's phone or tablet | **The shop scanner.** Sign in once with the shop PIN, which lasts 90 days. The camera reads the customer's QR code, and one tap redeems it. |
 | `/shop` | Each shop | Signs in with the shop PIN. Shows coupons given out and redeemed this month, last month and all time, plus the latest redemptions. |
 | `/passkit/v1/...` | Wallet itself | Apple's [pass web service](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes): registration, updates, logs. After redeeming, the pass in Wallet turns to **Used** and is voided. |
@@ -53,6 +54,7 @@ Limits:
 | `SHOP_PINS` | JSON: each shop's PIN, 8+ digits and different for every shop, such as `{"example-shop":"58392047"}` |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set for you by Vercel's Upstash for Redis integration. `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work. |
 | `PUBLIC_URL` | Optional. Defaults to the Vercel production URL. Set it if you add a custom domain. |
+| `SUPPORT_CONTACT` | Optional. Who shops contact about a lost PIN, such as an email address. It's printed on the shop guide. |
 | `ALERT_WEBHOOK_URL` | Optional. A Slack or Discord webhook that hears about a wave of wrong PINs. |
 | `APP_STORE_ID` | Optional. Defaults to Logan Quests' App Store ID, 6837729579, which links the pass back to the app. |
 
@@ -151,6 +153,8 @@ In `LoganQuest/CouponServer.swift`, set `productionServer` to the Vercel URL. Wh
 code and the Wallet button stay hidden. They only show on a prize box that holds a coupon.
 
 ### 4. Set up each shop
+
+Print `https://<your-project>.vercel.app/guide` and leave it with the shop. It covers what follows.
 
 On the shop's phone or tablet (any phone with a camera, including the iPad most counter systems
 run on):
