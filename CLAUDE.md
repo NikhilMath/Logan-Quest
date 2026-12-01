@@ -305,6 +305,13 @@ once approved). For the next version:
   The iPhone Duo sets (`AppStore/Screenshots/iPhone-Duo-outer` and `-inner`) earn the "Made for
   iPhone Duo" badge (Nikhil wants it, 2026-11-29); the script can't fold the simulator, so retake
   those by hand as the README's "App Store screenshots" section says, and keep them current too.
+- **LinkedIn launch video and post:** `Marketing/linkedin-launch/` holds the video (1080×1350,
+  4:5, Siri Voice 4 narration with burned-in captions), the post text (`post.md`) and the scripts
+  that made it. To remake it, record simulator clips with `xcrun simctl io booted recordVideo`
+  into `clips/` next to the scripts, convert them to a steady 60 fps (`ffmpeg -vf fps=60`, saved
+  as `a_cfr.mp4` and `b_cfr.mp4`), synthesize the lines with `swift tts.swift vo "line" …` (the
+  `swift` interpreter, since compiled binaries can't see the Siri voices), then run
+  `python3 make_video.py <repo>` (needs ffmpeg and Pillow). Keep riddle answers blurred in it.
 - **After launch** (open items): version 1.22 went to App Review on 2026-11-29 with Easy and
   the badge prize. Still to do: real riddles for the Medium and Hard stops (then open them),
   checking the map pins, timing the walk, and a business and offer for the coupon. The README's
