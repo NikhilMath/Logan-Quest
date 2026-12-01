@@ -1,27 +1,33 @@
-# Pass server: Apple Wallet coupons
+# Pass server: coupon codes and Apple Wallet
 
-When a player opens a prize box that holds a coupon, the app shows **Add to Apple Wallet**. A tap
-asks this server for a pass. The server signs a Wallet coupon with its own one-time code, and shop
-staff scan it and redeem it once.
+When a player opens a prize box that holds a coupon, the app gets that player's own copy of it
+from this server. Each copy has a one-time code, shown in the app as a QR code. **Add to Apple
+Wallet** puts the same coupon in Wallet as a signed pass. Shop staff scan either one and redeem it
+once. Each redemption is counted, and each shop can see its numbers.
 
 It is a small Node app for Vercel, with a hosted Upstash Redis database as its store. Everything
 secret (the certificate, its key and the shop PINs) lives in Vercel's environment variables. None
 of it is in this repo.
 
 ```
-App ──POST /passes──▶ server ──▶ signed .pkpass ──▶ Wallet
-                         │
-Staff phone ──scan QR──▶ /r/<code> ──PIN──▶ marked used (once) ──push──▶ Wallet shows "Used"
+App ──POST /coupons──▶ server ──▶ code + QR shown in the app
+App ──POST /passes───▶ server ──▶ the same coupon as a signed .pkpass ──▶ Wallet
+                          │
+Staff phone ──scan QR──▶ /r/<code> ──PIN──▶ used (once) ──▶ app and Wallet show "Used"
+Shop ──────────────────▶ /shop ──PIN──▶ coupons given out and redeemed, by month
 ```
 
 ## What it does
 
 | Path | Who calls it | What happens |
 |---|---|---|
-| `POST /passes` | The app | Checks the coupon matches `COUPONS` and hasn't expired, then returns a signed `.pkpass`. One coupon per install: asking again returns the same pass. |
+| `POST /coupons` | The app, when the prize box opens | Checks the coupon matches `COUPONS` and hasn't expired, then returns this install's code. One coupon per install: asking again returns the same code. |
+| `GET /coupons/<code>` | The app | Whether that code has been used. Only the install it belongs to can ask. |
+| `POST /passes` | The app's Add to Apple Wallet button | The same coupon as a signed `.pkpass`. |
 | `GET /r/<code>` | Staff, by scanning the QR code | Shows the coupon and whether it's ready, used or expired. |
 | `POST /r/<code>` | Staff, entering the shop PIN | Redeems it exactly once (a Redis `SET NX`, so two phones can't both win), then tells Wallet to update. |
 | `GET /r` | Staff | A box for typing the code printed under the QR code. |
+| `/shop` | Each shop | Signs in with the shop PIN. Shows coupons given out and redeemed this month, last month and all time, plus the latest redemptions. |
 | `/passkit/v1/...` | Wallet itself | Apple's [pass web service](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes): registration, updates, logs. After redeeming, the pass in Wallet turns to **Used** and is voided. |
 | `GET /health` | You | `{"ok":true}` |
 
@@ -43,6 +49,7 @@ Limits:
 | `SHOP_PINS` | JSON: each shop's PIN, 6+ digits, such as `{"handles":"583920"}` |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set for you by Vercel's Upstash for Redis integration. `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work. |
 | `PUBLIC_URL` | Optional. Defaults to the Vercel production URL. Set it if you add a custom domain. |
+| `APP_STORE_ID` | Optional. Defaults to Logan Quests' App Store ID, 6837729579, which links the pass back to the app. |
 
 `COUPONS` looks like this:
 
@@ -54,7 +61,9 @@ Limits:
     "offer": "Example offer",
     "terms": "One per person.",
     "lastDay": "2027-06-30",
-    "questTitle": "Downtown Logan"
+    "questTitle": "Downtown Logan",
+    "latitude": 41.7355,
+    "longitude": -111.8344
   }
 }
 ```
@@ -63,7 +72,9 @@ Limits:
 - `business`, `offer` and `lastDay` must match the `Coupon` in `Quest.swift` exactly. The app sends
   them, and the server refuses a mismatch ("This coupon isn't set up for Wallet yet"). That way, a
   pass never shows an offer the app doesn't.
-- `shop` names the PIN in `SHOP_PINS` that redeems it.
+- `shop` names the PIN in `SHOP_PINS` that redeems it. Each shop needs its own PIN.
+- `latitude` and `longitude` are optional: the shop's door. Near it, the Wallet pass shows up on
+  the lock screen. Get them from Apple Maps with `Tools/walk_time.swift "<shop name> Logan"`.
 
 Apple's WWDR G4 intermediate certificate is public, so it ships in `certs/`. Set `WWDR_CERT_PEM`
 only if Apple replaces it.
@@ -127,8 +138,24 @@ reminder on your calendar to renew it.
 
 ### 3. Point the app at it
 
-In `LoganQuest/WalletPass.swift`, set `productionServer` to the Vercel URL. The button stays hidden
-while it's `nil`, and it only shows on a prize box that holds a coupon.
+In `LoganQuest/CouponServer.swift`, set `productionServer` to the Vercel URL. While it's `nil`, the
+code and the Wallet button stay hidden. They only show on a prize box that holds a coupon.
+
+### 4. Tell each shop
+
+Each shop needs three things:
+
+- its PIN;
+- the page staff use if a QR code won't scan: `https://<your-project>.vercel.app/r`;
+- the page for its numbers: `https://<your-project>.vercel.app/shop`.
+
+Staff scan the customer's QR code with the iPhone camera, type the PIN, and tap **Redeem coupon**.
+
+### 5. Update the privacy text
+
+Once the app talks to this server, its privacy policy, App Privacy answers and review notes need
+changing. The ready-to-paste text is in `AppStore/listing.md`, under "When the coupon comes back".
+Make those changes in the same commit that puts the coupon back in the prize box.
 
 ## Working on it
 
@@ -139,7 +166,7 @@ npm test        # signing, redeeming and the Wallet web service, against throwaw
 npm run dev     # a local server with a made-up sample coupon; the shop PIN is 123456
 ```
 
-To see the button in the simulator against `npm run dev`, use a Debug build:
+To see the code and the button in the simulator against `npm run dev`, use a Debug build:
 
 ```bash
 xcrun simctl launch booted com.nikhilmath.loganquest -LQScreen prizeOpen -LQFound 7 \
@@ -159,4 +186,5 @@ xcrun simctl launch booted com.nikhilmath.loganquest -LQScreen prizeOpen -LQFoun
   needs the App Attest entitlement, which is a change to the app's entitlements.
 - **Proof the quest was finished.** The server trusts the app on this. App Attest is the first step
   here too.
-- **A shop dashboard.** Redemptions are in Redis (`redeemed:<code>`), but nothing shows them yet.
+- **Sign in with Apple as the limit.** It would make it one coupon per Apple Account instead of per
+  install, but it needs a sign-in before the prize can be claimed. That's Nikhil's call.

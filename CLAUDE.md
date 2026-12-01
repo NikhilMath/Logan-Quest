@@ -202,7 +202,7 @@ Deleting the app from a simulator doesn't clear its progress, badges or sign-in 
 them): use `-LQFound 0` and the Sign Out button instead. Add `-LQDifficulty easy`, `medium` or
 `hard` to pick Downtown Logan's difficulty first (it stays picked); `-LQFound` counts along that
 difficulty's route, or Easy's while that difficulty is coming soon. For the Apple Wallet button,
-add `-LQSampleCoupon YES` (the prize box holds a made-up coupon), `-LQPassServer
+add `-LQSampleCoupon YES` (the prize box holds a made-up coupon, with its code), `-LQPassServer
 http://127.0.0.1:3000` (the local pass server from `cd PassServer && npm run dev`) and, to press
 the button by itself, `-LQTapWallet YES`. Check layout changes on the **iPhone Duo** simulator too, if this Xcode has
 one, in both orientations.
@@ -289,9 +289,10 @@ once approved). For the next version:
   pass server's `COUPONS` setting on Vercel to the same business, offer and last day, and the
   shop's PIN in `SHOP_PINS` (`PassServer/README.md` has the steps). The server refuses a coupon
   that doesn't match.
-- **Apple Wallet coupons:** `PassServer` is the server that signs Wallet passes and lets shop
-  staff redeem them once. `LoganQuest/WalletPass.swift` holds its address
-  (`productionServer`; the button stays hidden while it's `nil`). Its tests run with
+- **Coupon codes and Apple Wallet:** `PassServer` is the server that gives each player a
+  one-time coupon code (a QR code in the app, and a Wallet pass) and lets shop staff redeem it
+  once. `LoganQuest/CouponServer.swift` holds its address (`productionServer`; the code and the
+  Wallet button stay hidden while it's `nil`). Its tests run with
   `cd PassServer && npm install && npm test`. Its certificate, key and shop PINs live only in
   Vercel's settings: never commit them.
 - **Redraw the icon:** edit `Tools/icon/make_icon.py`, then run the two commands in its
