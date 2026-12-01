@@ -8,7 +8,7 @@ import { makeTestCerts } from '../src/testcerts.js';
 
 export const PASS_TYPE_ID = 'pass.com.example.test';
 export const TEAM_ID = 'TEAM123456';
-export const PIN = '246810';
+export const PIN = '24681012';
 
 // Made-up coupon for tests. Not a real business or offer.
 export const COUPON = {
@@ -22,7 +22,7 @@ export const COUPON = {
   longitude: -111.8344,
 };
 
-export const OTHER_PIN = '135799';
+export const OTHER_PIN = '13579911';
 export const OTHER_COUPON = {
   shop: 'other-shop', business: 'Other Shop', offer: 'Other offer', terms: 'None.', lastDay: '2027-06-30', questTitle: 'Other',
 };
@@ -37,6 +37,7 @@ export function testCerts() {
 export async function startServer({ now = Date.parse('2026-12-01T18:00:00Z') } = {}) {
   const clock = { now };
   const pushes = [];
+  const alerts = [];
   const store = memoryStore(() => clock.now);
   const config = {
     passTypeId: PASS_TYPE_ID,
@@ -53,12 +54,13 @@ export async function startServer({ now = Date.parse('2026-12-01T18:00:00Z') } =
     push: async (tokens) => { pushes.push(tokens); return tokens.map((token) => ({ token, status: 200 })); },
     images: loadImages(),
     now: () => clock.now,
+    alert: async (text) => { alerts.push(text); },
     log: {},
   });
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { base, clock, pushes, store, config, close: () => new Promise((r) => server.close(r)) };
+  return { base, clock, pushes, alerts, store, config, close: () => new Promise((r) => server.close(r)) };
 }
 
 export function issueBody(overrides = {}) {
@@ -93,5 +95,25 @@ export function redeem(base, serial, pin, headers = {}) {
     headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
     body: new URLSearchParams({ pin }).toString(),
     redirect: 'manual',
+  });
+}
+
+/** Signs a shop phone in with its PIN. Returns the cookie, or null and the response. */
+export async function signIn(base, pin, { path = '/scan/login', headers = {} } = {}) {
+  const res = await fetch(`${base}${path}`, {
+    method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
+    body: new URLSearchParams({ pin }).toString(),
+  });
+  const cookie = res.headers.get('set-cookie')?.split(';')[0] ?? null;
+  return { res, cookie };
+}
+
+/** A scanner call (check or redeem) from a signed-in shop phone. */
+export async function scan(base, action, code, cookie, headers = {}) {
+  return fetch(`${base}/scan/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
+    body: JSON.stringify({ code }),
   });
 }

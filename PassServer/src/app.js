@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import { buildPkpass } from './pkpass.js';
 import { couponPassJson, isExpired, loganMonth, previousMonth } from './coupon.js';
-import { lookupPage, notFoundPage, redeemPage, shopLoginPage, shopStatsPage } from './pages.js';
+import {
+  lookupPage, notFoundPage, redeemPage, scanLoginPage, scannerPage, shopLoginPage, shopStatsPage,
+} from './pages.js';
+import { JS_QR, SCANNER_JS, IMAGES } from './assets.js';
 
 // Crockford base32: no I, L, O or U, so a code read aloud or typed can't be misread.
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -18,17 +21,25 @@ export function normalizeSerial(text) {
   return new RegExp(`^[${ALPHABET}]{${SERIAL_LENGTH}}$`).test(code) ? code : null;
 }
 
-const LIMITS = {
+export const LIMITS = {
   newCouponsPerIpPerHour: 60, // a campus shares a few IPs, so this is loose
   wrongPinsPerCoupon: 5,
   wrongPinsPerIp: 10,
+  // Across every phone and network: stops someone guessing from thousands of IPs at once.
+  // Signed-in scanners keep working while it's locked; only typing a PIN waits.
+  wrongPinsEverywhere: 100,
   lockSeconds: 15 * 60,
+  sessionDays: 90,
 };
 
+const SESSION_COOKIE = 'lq_shop';
+
+function sha256(text) {
+  return crypto.createHash('sha256').update(String(text)).digest();
+}
+
 function safeEqual(a, b) {
-  const x = crypto.createHash('sha256').update(String(a)).digest();
-  const y = crypto.createHash('sha256').update(String(b)).digest();
-  return crypto.timingSafeEqual(x, y);
+  return crypto.timingSafeEqual(sha256(a), sha256(b));
 }
 
 async function readBody(req) {
@@ -46,20 +57,32 @@ async function readBody(req) {
   try { return body ? JSON.parse(body) : {}; } catch { return null; }
 }
 
+function cookies(req) {
+  return Object.fromEntries(String(req.headers.cookie ?? '').split(';').map((part) => {
+    const at = part.indexOf('=');
+    return at < 0 ? [part.trim(), ''] : [part.slice(0, at).trim(), part.slice(at + 1).trim()];
+  }));
+}
+
 function send(res, status, body = '', headers = {}) {
   res.statusCode = status;
   for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
   res.end(body);
 }
-const json = (res, status, value) => send(res, status, JSON.stringify(value), {
+const json = (res, status, value, headers = {}) => send(res, status, JSON.stringify(value), {
   'content-type': 'application/json',
   'cache-control': 'no-store',
+  ...headers,
 });
-const html = (res, status, text) => send(res, status, text, {
+const html = (res, status, text, { scripts = false, headers = {} } = {}) => send(res, status, text, {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'no-store',
   'x-frame-options': 'DENY',
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+  'referrer-policy': 'no-referrer',
+  'content-security-policy': scripts
+    ? "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; form-action 'self'"
+    : "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'",
+  ...headers,
 });
 
 class HttpError extends Error {
@@ -73,9 +96,13 @@ class HttpError extends Error {
  * The whole server as one (req, res) handler, so Vercel, the local dev server and the tests all
  * run the same code. Everything it depends on is passed in.
  */
-export function createApp({ config, store, sign, push, images, now = () => Date.now(), log = console }) {
+export function createApp({
+  config, store, sign, push, images, now = () => Date.now(), log = console, alert = async () => {},
+}) {
   const passKey = (serial) => `pass:${serial}`;
   const redeemedKey = (serial) => `redeemed:${serial}`;
+  const secureCookie = config.publicUrl.startsWith('https://');
+  const publicOrigin = new URL(config.publicUrl).origin;
 
   async function loadPass(serial) {
     const raw = serial && await store.get(passKey(serial));
@@ -85,8 +112,12 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     return { record, coupon: config.coupons[record.questId], redemption: redeemedRaw ? JSON.parse(redeemedRaw) : null };
   }
 
-  function stateOf({ coupon, redemption }) {
-    return redemption ? 'used' : isExpired(coupon, now()) ? 'expired' : 'ready';
+  /** A coupon from an earlier campaign of the same quest can't be used any more. */
+  const retired = ({ record, coupon }) => (record.campaign ?? '') !== (coupon.campaign ?? '');
+
+  function stateOf(pass) {
+    if (pass.redemption) return 'used';
+    return retired(pass) || isExpired(pass.coupon, now()) ? 'expired' : 'ready';
   }
 
   async function pkpass({ record, coupon, redemption }) {
@@ -112,9 +143,73 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     for (const key of keys) await store.incr(key);
   }
 
+  // ---- Wrong-PIN limits -------------------------------------------------------------------
+
+  const everywhere = ['fails:all', LIMITS.wrongPinsEverywhere];
+
+  async function pinLocked(limits) {
+    const all = [...limits, everywhere];
+    const counts = await Promise.all(all.map(([key]) => store.get(key)));
+    return all.some(([, limit], i) => Number(counts[i]) >= limit);
+  }
+
+  async function countWrongPin(limits) {
+    for (const [key, limit] of [...limits, everywhere]) {
+      const n = await store.incr(key);
+      if (n === 1) await store.expire(key, LIMITS.lockSeconds);
+      if (key === everywhere[0] && n === limit) {
+        const message = `Logan Quests: ${limit} wrong shop PINs in 15 minutes. PIN entry is paused for 15 minutes. If this keeps happening, someone may be guessing PINs.`;
+        log.error?.(message);
+        try { await alert(message); } catch (error) { log.error?.(`Alert failed: ${error.message}`); }
+      }
+    }
+  }
+
+  /** The shop whose PIN this is, or null. Checks every PIN so timing doesn't hint at a match. */
+  function shopForPin(typed) {
+    const text = String(typed ?? '').trim();
+    let shop = null;
+    for (const [name, pin] of Object.entries(config.shopPins)) {
+      if (safeEqual(text, pin) && text) shop = name;
+    }
+    return shop;
+  }
+
+  // ---- Shop sessions: a shop's phone signs in once, then scans without typing the PIN -----
+
+  /** Changing a shop's PIN signs out every phone that signed in with the old one. */
+  const pinTag = (shop) => sha256(`${shop}:${config.shopPins[shop]}`).toString('hex').slice(0, 16);
+
+  async function signedInShop(req) {
+    const token = cookies(req)[SESSION_COOKIE];
+    if (!token || !/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
+    const raw = await store.get(`session:${token}`);
+    if (!raw) return null;
+    const { shop, tag } = JSON.parse(raw);
+    return config.shopPins[shop] && tag === pinTag(shop) ? shop : null;
+  }
+
+  async function startSession(shop) {
+    const token = crypto.randomBytes(24).toString('base64url');
+    await store.set(`session:${token}`, JSON.stringify({ shop, tag: pinTag(shop), at: now() }), { ex: LIMITS.sessionDays * 86400 });
+    return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${LIMITS.sessionDays * 86400}${secureCookie ? '; Secure' : ''}`;
+  }
+
+  const endSession = `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie ? '; Secure' : ''}`;
+
+  /** The scanner's JSON calls must come from our own pages. */
+  function sameOrigin(req) {
+    const origin = req.headers.origin;
+    const type = req.headers['content-type'] ?? '';
+    return (!origin || origin === publicOrigin) && type.includes('application/json');
+  }
+
+  // ---- Coupons for the app ------------------------------------------------------------------
+
   /**
    * Finds or makes this install's coupon. Body: {questId, installId, business, offer, lastDay}.
-   * The same install asking again gets the same coupon (same code), never a second one.
+   * The same install asking again gets the same coupon (same code), never a second one, until
+   * the quest's coupon moves to a new campaign.
    */
   async function claim(req, ip) {
     const body = await readBody(req);
@@ -132,7 +227,8 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
       throw new HttpError(400, 'Missing installId.');
     }
 
-    const installKey = `install:${questId}:${installId}`;
+    const campaign = coupon.campaign ?? '';
+    const installKey = campaign ? `install:${questId}:${campaign}:${installId}` : `install:${questId}:${installId}`;
     let serial = await store.get(installKey);
     if (!serial) {
       if (await tooMany(`rate:issue:${ip}`, LIMITS.newCouponsPerIpPerHour, 3600)) {
@@ -143,7 +239,7 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
       serial = won ? candidate : await store.get(installKey);
       if (won) {
         const record = {
-          serial, questId, installId,
+          serial, questId, installId, campaign,
           token: crypto.randomBytes(24).toString('base64url'),
           issuedAt: now(), updatedAt: now(),
         };
@@ -165,76 +261,109 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     };
   }
 
-  // The staff page for one coupon.
-  async function redeemView(res, serial) {
+  // ---- Redeeming ------------------------------------------------------------------------------
+
+  /** Uses the coupon up, exactly once. Returns {won: true, at} or {won: false, at} if it already was. */
+  async function useCoupon({ record, coupon }) {
+    const serial = record.serial;
+    const at = now();
+    // NX makes this the one place a coupon gets used, even if two phones submit at once.
+    const won = await store.set(redeemedKey(serial), JSON.stringify({ at, shop: coupon.shop }), { nx: true });
+    if (!won) return { won: false, at: JSON.parse(await store.get(redeemedKey(serial))).at };
+    record.updatedAt = at;
+    await store.set(passKey(serial), JSON.stringify(record));
+    await store.del(`fails:coupon:${serial}`);
+    await store.sadd(`shop:redeemed:${coupon.shop}`, serial);
+    await count(`count:redeemed:${coupon.shop}:${loganMonth(at)}`, `count:redeemed:${coupon.shop}:all`);
+    await notifyDevices(serial);
+    return { won: true, at };
+  }
+
+  // The staff page for one coupon. A signed-in shop phone gets a Redeem button without a PIN.
+  async function redeemView(req, res, serial) {
     const pass = await loadPass(serial);
     if (!pass?.coupon) return html(res, 404, notFoundPage());
-    html(res, 200, redeemPage({ coupon: pass.coupon, serial, state: stateOf(pass), redeemedAt: pass.redemption?.at }));
-  }
-
-  async function pinLocked(keys) {
-    const counts = await Promise.all(keys.map(([key]) => store.get(key)));
-    return keys.some(([, limit], i) => Number(counts[i]) >= limit);
-  }
-
-  async function countWrongPin(keys) {
-    for (const [key] of keys) {
-      if ((await store.incr(key)) === 1) await store.expire(key, LIMITS.lockSeconds);
-    }
+    const shop = await signedInShop(req);
+    html(res, 200, redeemPage({
+      coupon: pass.coupon, serial, state: stateOf(pass), redeemedAt: pass.redemption?.at,
+      signedIn: shop === pass.coupon.shop,
+    }));
   }
 
   async function redeem(req, res, serial, ip) {
     const pass = await loadPass(serial);
     if (!pass?.coupon) return html(res, 404, notFoundPage());
-    const { record, coupon } = pass;
-    const show = (status, state, extra = {}) => html(res, status, redeemPage({ coupon, serial, state, ...extra }));
+    const { coupon } = pass;
+    const signedIn = (await signedInShop(req)) === coupon.shop;
+    const show = (status, state, extra = {}) => html(res, status, redeemPage({ coupon, serial, state, signedIn, ...extra }));
 
     if (pass.redemption) return show(409, 'used', { redeemedAt: pass.redemption.at });
-    if (isExpired(coupon, now())) return show(410, 'expired');
+    if (stateOf(pass) === 'expired') return show(410, 'expired');
 
-    const failsCoupon = `fails:coupon:${serial}`;
-    const limits = [[failsCoupon, LIMITS.wrongPinsPerCoupon], [`fails:ip:${ip}`, LIMITS.wrongPinsPerIp]];
-    if (await pinLocked(limits)) return show(429, 'locked');
-
-    const body = (await readBody(req)) ?? {};
-    const pin = config.shopPins[coupon.shop];
-    if (!pin || !safeEqual(String(body.pin ?? '').trim(), pin)) {
-      await countWrongPin(limits);
-      return show(403, 'wrongPin');
+    if (!signedIn) {
+      const limits = [[`fails:coupon:${serial}`, LIMITS.wrongPinsPerCoupon], [`fails:ip:${ip}`, LIMITS.wrongPinsPerIp]];
+      if (await pinLocked(limits)) return show(429, 'locked');
+      const body = (await readBody(req)) ?? {};
+      const pin = config.shopPins[coupon.shop];
+      if (!pin || !safeEqual(String(body.pin ?? '').trim(), pin)) {
+        await countWrongPin(limits);
+        return show(403, 'wrongPin');
+      }
     }
 
-    // NX makes this the one place a coupon gets used, even if two phones submit at once.
-    const at = now();
-    const won = await store.set(redeemedKey(serial), JSON.stringify({ at, shop: coupon.shop }), { nx: true });
-    if (!won) {
-      const existing = JSON.parse(await store.get(redeemedKey(serial)));
-      return show(409, 'used', { redeemedAt: existing.at });
-    }
-    record.updatedAt = at;
-    await store.set(passKey(serial), JSON.stringify(record));
-    await store.del(failsCoupon);
-    await store.sadd(`shop:redeemed:${coupon.shop}`, serial);
-    await count(`count:redeemed:${coupon.shop}:${loganMonth(at)}`, `count:redeemed:${coupon.shop}:all`);
-    await notifyDevices(serial);
+    const result = await useCoupon(pass);
+    if (!result.won) return show(409, 'used', { redeemedAt: result.at });
     show(200, 'redeemed');
   }
 
-  // A shop signs in with its PIN to see how many coupons it has redeemed.
-  async function shopStats(req, res, ip) {
+  // ---- The shop scanner ------------------------------------------------------------------------
+
+  async function scanLogin(req, res, ip, then) {
     const limits = [[`fails:ip:${ip}`, LIMITS.wrongPinsPerIp]];
-    if (await pinLocked(limits)) return html(res, 429, shopLoginPage('Too many wrong PINs. Wait 15 minutes and try again.'));
+    const page = then === '/shop' ? shopLoginPage : scanLoginPage;
+    if (await pinLocked(limits)) return html(res, 429, page('Too many wrong PINs. Wait 15 minutes and try again.'));
     const body = (await readBody(req)) ?? {};
-    const typed = String(body.pin ?? '').trim();
-    // Check every shop's PIN, so the time taken doesn't hint at which one matched.
-    let shop = null;
-    for (const [name, pin] of Object.entries(config.shopPins)) {
-      if (safeEqual(typed, pin) && typed) shop = name;
-    }
+    const shop = shopForPin(body.pin);
     if (!shop) {
       await countWrongPin(limits);
-      return html(res, 403, shopLoginPage("That PIN isn't right."));
+      return html(res, 403, page("That PIN isn't right."));
     }
+    send(res, 303, '', { location: then, 'set-cookie': await startSession(shop), 'cache-control': 'no-store' });
+  }
 
+  /** What the scanner shows for a code: the coupon, and whether this shop can use it now. */
+  function scanJson(pass, shop) {
+    if (!pass?.coupon) return { state: 'notFound' };
+    const { coupon } = pass;
+    return {
+      code: pass.record.serial,
+      state: coupon.shop !== shop ? 'otherShop' : stateOf(pass),
+      business: coupon.business,
+      offer: coupon.offer,
+      terms: coupon.terms,
+      questTitle: coupon.questTitle,
+      lastDay: coupon.lastDay,
+      redeemedAt: pass.redemption ? new Date(pass.redemption.at).toISOString() : null,
+    };
+  }
+
+  async function scanApi(req, res, action) {
+    if (!sameOrigin(req)) return json(res, 403, { error: 'Not allowed.' });
+    const shop = await signedInShop(req);
+    if (!shop) return json(res, 401, { error: 'Sign in again.' });
+    const body = (await readBody(req)) ?? {};
+    const serial = normalizeSerial(body.code);
+    const pass = serial ? await loadPass(serial) : null;
+    const view = scanJson(pass, shop);
+    if (action === 'check' || view.state !== 'ready') return json(res, 200, view);
+    const result = await useCoupon(pass);
+    const after = await loadPass(serial);
+    json(res, 200, { ...scanJson(after, shop), state: result.won ? 'redeemed' : 'used' });
+  }
+
+  // ---- Shop numbers ----------------------------------------------------------------------------
+
+  async function shopStats(res, shop) {
     const month = loganMonth(now());
     const lastMonth = previousMonth(month);
     const num = async (key) => Number(await store.get(key)) || 0;
@@ -264,6 +393,8 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     recent.sort((a, b) => b.at - a.at);
     html(res, 200, shopStatsPage({ coupons, redeemed, recent: recent.slice(0, 25), month, lastMonth }));
   }
+
+  // ---- Wallet ----------------------------------------------------------------------------------
 
   // Tell every iPhone holding this pass to fetch it again, so Wallet shows it as used.
   async function notifyDevices(serial) {
@@ -360,6 +491,15 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     send(res, 404);
   }
 
+  // ---- Routes ----------------------------------------------------------------------------------
+
+  const staticFiles = {
+    '/scan.js': ['text/javascript; charset=utf-8', SCANNER_JS],
+    '/jsqr.js': ['text/javascript; charset=utf-8', JS_QR],
+    '/apple-touch-icon.png': ['image/png', Buffer.from(IMAGES['icon@3x.png'], 'base64')],
+    '/favicon.ico': ['image/png', Buffer.from(IMAGES['icon.png'], 'base64')],
+  };
+
   return async function handle(req, res) {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -368,18 +508,19 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
       const path = forwarded !== null ? `/${forwarded}` : url.pathname;
       const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
       const ip = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? req.socket?.remoteAddress ?? '?').split(',')[0].trim();
+      const method = req.method;
 
       try {
         if (path === '/health') return json(res, 200, { ok: true });
 
         // The app: a signed Wallet pass, or just the code to show on screen. Same coupon either way.
-        if (path === '/passes' && req.method === 'POST') {
+        if (path === '/passes' && method === 'POST') {
           const pass = await claim(req, ip);
           return sendPass(res, await pkpass(pass), pass.record);
         }
-        if (path === '/coupons' && req.method === 'POST') return json(res, 200, couponJson(await claim(req, ip)));
-        // The app checking whether its coupon has been used. Only the install it belongs to can ask.
-        if (parts[0] === 'coupons' && parts.length === 2 && req.method === 'GET') {
+        if (path === '/coupons' && method === 'POST') return json(res, 200, couponJson(await claim(req, ip)));
+        // Whether a coupon has been used. Only the install it belongs to can ask.
+        if (parts[0] === 'coupons' && parts.length === 2 && method === 'GET') {
           const pass = await loadPass(normalizeSerial(parts[1]));
           const installId = req.headers['x-install-id'] ?? '';
           if (!pass?.coupon || !installId || !safeEqual(installId, pass.record.installId)) return json(res, 404, { error: 'No such coupon.' });
@@ -390,6 +531,27 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
         throw error;
       }
 
+      if (method === 'GET' && staticFiles[path]) {
+        const [type, body] = staticFiles[path];
+        return send(res, 200, body, { 'content-type': type, 'cache-control': 'public, max-age=3600' });
+      }
+
+      if (path === '/scan') {
+        if (method !== 'GET') return send(res, 405);
+        const shop = await signedInShop(req);
+        if (!shop) return html(res, 200, scanLoginPage());
+        const business = Object.values(config.coupons).find((c) => c.shop === shop)?.business ?? shop;
+        return html(res, 200, scannerPage({ business }), { scripts: true });
+      }
+      if (path === '/scan/login' && method === 'POST') return await scanLogin(req, res, ip, '/scan');
+      if (path === '/scan/logout' && method === 'POST') {
+        const token = cookies(req)[SESSION_COOKIE];
+        if (token) await store.del(`session:${token}`);
+        return send(res, 303, '', { location: '/scan', 'set-cookie': endSession });
+      }
+      if (path === '/scan/check' && method === 'POST') return await scanApi(req, res, 'check');
+      if (path === '/scan/redeem' && method === 'POST') return await scanApi(req, res, 'redeem');
+
       if (parts[0] === 'r') {
         if (parts.length === 1) {
           const typed = url.searchParams.get('code');
@@ -399,12 +561,13 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
         }
         const serial = normalizeSerial(parts[1]);
         if (!serial || parts.length > 2) return html(res, 404, notFoundPage());
-        if (req.method === 'GET') return await redeemView(res, serial);
-        if (req.method === 'POST') return await redeem(req, res, serial, ip);
+        if (method === 'GET') return await redeemView(req, res, serial);
+        if (method === 'POST') return await redeem(req, res, serial, ip);
       }
       if (path === '/shop') {
-        if (req.method === 'GET') return html(res, 200, shopLoginPage());
-        if (req.method === 'POST') return await shopStats(req, res, ip);
+        const shop = await signedInShop(req);
+        if (method === 'GET') return shop ? await shopStats(res, shop) : html(res, 200, shopLoginPage());
+        if (method === 'POST') return await scanLogin(req, res, ip, '/shop');
       }
       if (parts[0] === 'passkit' && parts[1] === 'v1') return await passkit(req, res, parts.slice(1), url);
       send(res, 404, 'Not found');

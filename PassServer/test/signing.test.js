@@ -103,7 +103,7 @@ describe('settings from env vars', () => {
     PASS_CERT_PEM: Buffer.from(certs.certPem).toString('base64'),
     PASS_KEY_PEM: certs.keyPem.replace(/\n/g, '\\n'),
     COUPONS: JSON.stringify({ 'downtown-logan': COUPON }),
-    SHOP_PINS: JSON.stringify({ 'test-shop': '246810' }),
+    SHOP_PINS: JSON.stringify({ 'test-shop': '24681012' }),
     KV_REST_API_URL: 'https://store.example.test', KV_REST_API_TOKEN: 'token',
     VERCEL_PROJECT_PRODUCTION_URL: 'logan-passes.vercel.app',
   };
@@ -119,10 +119,11 @@ describe('settings from env vars', () => {
 
   test('names what is missing or wrong', () => {
     assert.throws(() => configFromEnv({ ...env, PASS_CERT_PEM: '' }), /Missing settings: PASS_CERT_PEM/);
-    assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"test-shop":"1234"}' }), /at least 6 digits/);
-    assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"elsewhere":"123456"}' }), /no PIN/);
+    assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"test-shop":"123456"}' }), /at least 8 digits/);
+    assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"elsewhere":"12345678"}' }), /no PIN/);
     assert.throws(() => configFromEnv({ ...env, COUPONS: '{"q":{"shop":"test-shop"}}' }), /needs "business"/);
-    assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"test-shop":"246810","b":"246810"}' }), /its own PIN/);
+    assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"test-shop":"24681012","b":"24681012"}' }), /its own PIN/);
+    assert.throws(() => configFromEnv({ ...env, COUPONS: JSON.stringify({ q: { ...COUPON, campaign: 'has spaces' } }) }), /campaign/);
     const noLon = JSON.stringify({ q: { ...COUPON, longitude: undefined, latitude: 41.7 } });
     assert.throws(() => configFromEnv({ ...env, COUPONS: noLon }), /both "latitude" and "longitude"/);
   });

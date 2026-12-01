@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loganMonth, previousMonth } from '../src/coupon.js';
-import { OTHER_COUPON, OTHER_PIN, PIN, issue, issueBody, readPass, redeem, startServer } from './helpers.js';
+import { OTHER_COUPON, OTHER_PIN, PIN, issue, issueBody, readPass, redeem, signIn, startServer } from './helpers.js';
 
 let server;
 beforeEach(async () => { server = await startServer(); });
@@ -56,9 +56,12 @@ describe('pass extras', () => {
 });
 
 describe('shop numbers', () => {
-  const shop = (pin, headers = {}) => fetch(`${server.base}/shop`, {
-    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers }, body: `pin=${pin}`,
-  });
+  // Signs in on /shop and follows the redirect to the numbers page.
+  const shop = async (pin, headers = {}) => {
+    const { res, cookie } = await signIn(server.base, pin, { path: '/shop', headers });
+    if (res.status !== 303) return res;
+    return fetch(`${server.base}/shop`, { headers: { cookie } });
+  };
 
   test('a shop sees only its own coupons given out and redeemed', async () => {
     const a = await claimCode();
@@ -93,6 +96,8 @@ describe('shop numbers', () => {
     for (let i = 0; i < 10; i++) assert.equal((await shop('000000', headers)).status, 403);
     assert.equal((await shop(PIN, headers)).status, 429);
     assert.equal((await shop('', {})).status, 403);
+    // Signed out, /shop asks for the PIN.
+    assert.match(await (await fetch(`${server.base}/shop`)).text(), /name="pin"/);
   });
 });
 

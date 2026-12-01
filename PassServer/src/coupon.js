@@ -54,6 +54,9 @@ export function parseCoupons(json) {
       if (typeof c[field] !== 'string' || !c[field]) throw new Error(`COUPONS["${questId}"] needs "${field}".`);
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c.lastDay)) throw new Error(`COUPONS["${questId}"].lastDay must look like 2026-12-31.`);
+    if (c.campaign !== undefined && (typeof c.campaign !== 'string' || !/^[A-Za-z0-9._-]{1,40}$/.test(c.campaign))) {
+      throw new Error(`COUPONS["${questId}"].campaign must be a short label like "2027-spring".`);
+    }
     const hasLat = c.latitude !== undefined, hasLon = c.longitude !== undefined;
     if (hasLat !== hasLon) throw new Error(`COUPONS["${questId}"] needs both "latitude" and "longitude", or neither.`);
     if (hasLat && !(Math.abs(c.latitude) <= 90 && Math.abs(c.longitude) <= 180)) {

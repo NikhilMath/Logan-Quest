@@ -12,6 +12,7 @@
     "assets": "node scripts/embed-assets.js"
   },
   "dependencies": {
+    "jsqr": "1.4.0",
     "jszip": "3.10.1",
     "node-forge": "1.4.3"
   }

@@ -35,7 +35,7 @@ export function configFromEnv(env = process.env) {
 
   const shopPins = JSON.parse(env.SHOP_PINS);
   for (const [shop, pin] of Object.entries(shopPins)) {
-    if (!/^\d{6,}$/.test(String(pin))) throw new Error(`SHOP_PINS["${shop}"] must be at least 6 digits.`);
+    if (!/^\d{8,}$/.test(String(pin))) throw new Error(`SHOP_PINS["${shop}"] must be at least 8 digits.`);
     shopPins[shop] = String(pin);
   }
   // A shop signs in to /shop with just its PIN, so no two shops can share one.
@@ -59,6 +59,8 @@ export function configFromEnv(env = process.env) {
     wwdrPem: readPem(env.WWDR_CERT_PEM) || BUNDLED_WWDR,
     storeUrl,
     storeToken,
+    // Optional: a Slack or Discord webhook that hears about a wave of wrong PINs.
+    alertWebhookUrl: env.ALERT_WEBHOOK_URL || undefined,
   };
 }
 
@@ -72,5 +74,12 @@ export function appFromEnv(env = process.env) {
     sign: makeSigner({ certPem, keyPem, passphrase, wwdrPem, passTypeId, teamId }),
     push: makeApns({ certPem, keyPem, passphrase, topic: passTypeId }),
     images: loadImages(),
+    alert: async (text) => {
+      if (!config.alertWebhookUrl) return;
+      // "text" for Slack, "content" for Discord.
+      await fetch(config.alertWebhookUrl, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, content: text }),
+      });
+    },
   });
 }

@@ -7,7 +7,7 @@
 //
 // Wallet won't add passes signed with these certificates (they aren't Apple's); the real ones
 // only exist on Nikhil's Apple account. Everything else, including the staff redeem page at
-// http://127.0.0.1:3000/r, works. The PIN is 123456.
+// http://127.0.0.1:3000/r, works. The PIN is 12345678.
 import http from 'node:http';
 import { createApp } from './src/app.js';
 import { loadImages } from './src/config.js';
@@ -35,7 +35,7 @@ const config = {
       questTitle: 'Downtown Logan',
     },
   },
-  shopPins: { sample: '123456' },
+  shopPins: { sample: '12345678' },
 };
 
 const app = createApp({

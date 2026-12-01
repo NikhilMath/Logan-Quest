@@ -3,7 +3,7 @@
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-function page(title, body) {
+function page(title, body, head = '') {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -11,6 +11,7 @@ function page(title, body) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${esc(title)} · Logan Quests</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">${head}
 <style>
   :root { color-scheme: light dark; --navy: #163858; --gold: #f7bd34; --cream: #fbf3e2; --ok: #1f7a3a; --bad: #b3261e; }
   body { margin: 0; font: 18px/1.4 -apple-system, system-ui, sans-serif; background: var(--navy); color: var(--cream); }
@@ -42,7 +43,7 @@ function couponCard(coupon, serial) {
 const when = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/Denver', dateStyle: 'medium', timeStyle: 'short' });
 
 /** The coupon and its state, with the PIN form while it can still be used. */
-export function redeemPage({ coupon, serial, state, message, redeemedAt }) {
+export function redeemPage({ coupon, serial, state, message, redeemedAt, signedIn = false }) {
   const banners = {
     ready: '',
     redeemed: `<div class="banner ok">✓ Redeemed. Give the customer their reward.</div>`,
@@ -51,14 +52,18 @@ export function redeemPage({ coupon, serial, state, message, redeemedAt }) {
     wrongPin: `<div class="banner bad">That PIN isn't right. Try again.</div>`,
     locked: `<div class="banner bad">Too many wrong PINs. Wait 15 minutes and try again.</div>`,
   };
-  const form = ['ready', 'wrongPin'].includes(state)
-    ? `<form method="post" action="/r/${esc(serial)}" autocomplete="off">
+  const signedInForm = `<form method="post" action="/r/${esc(serial)}">
+<button type="submit">Redeem coupon</button>
+</form>
+<p class="meta">This phone is signed in as the shop. Redeeming uses the coupon up. It can't be undone.</p>`;
+  const form = !['ready', 'wrongPin'].includes(state) ? '' : signedIn ? signedInForm
+    : `<form method="post" action="/r/${esc(serial)}" autocomplete="off">
 <label for="pin">Shop PIN</label>
 <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" required autofocus>
 <button type="submit">Redeem coupon</button>
 </form>
-<p class="meta">Redeeming uses the coupon up. It can't be undone.</p>`
-    : '';
+<p class="meta">Redeeming uses the coupon up. It can't be undone.</p>
+<p class="meta">Shop staff: scan with <a style="color:inherit" href="/scan">the shop scanner</a> instead, and you won't need the PIN each time.</p>`;
   return page(coupon.business, `${banners[state] ?? ''}${message ? `<div class="banner note">${esc(message)}</div>` : ''}${couponCard(coupon, serial)}${form}`);
 }
 
@@ -117,5 +122,48 @@ ${row('Redeemed at your counter', redeemed)}
 </table>
 <h2 style="font-size:18px;margin:22px 0 6px">Latest redemptions</h2>
 ${list}
-<p class="meta" style="margin-top:22px">Months are Logan time. <a style="color:inherit" href="/shop">Sign out</a></p>`);
+<div class="meta" style="margin-top:22px;display:flex;gap:18px;align-items:center">Months are Logan time. <a style="color:inherit" href="/scan">Scanner</a><form method="post" action="/scan/logout" style="margin:0"><button style="background:none;color:inherit;text-decoration:underline;font-size:15px;font-weight:400;padding:0;width:auto;margin:0" type="submit">Sign out</button></form></div>`);
+}
+
+/** Signing a shop's phone in to the scanner, once. */
+export function scanLoginPage(message) {
+  return page('Shop scanner', `<h1>Shop scanner</h1>
+<p class="meta">Sign this phone in once with your shop PIN. Then scan customers' coupons with no PIN to type.</p>
+${message ? `<div class="banner bad">${esc(message)}</div>` : ''}
+<form method="post" action="/scan/login" autocomplete="off">
+<label for="pin">Shop PIN</label>
+<input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" required autofocus>
+<button type="submit">Sign in</button>
+</form>
+<p class="meta" style="margin-top:22px">Tip: in Safari, tap Share, then Add to Home Screen, so the scanner opens like an app.</p>`);
+}
+
+/** The scanner: the camera reads a customer's code, and one tap redeems it. Script in scanner/scan.js. */
+export function scannerPage({ business }) {
+  return page('Shop scanner', `<style>
+  .cam { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 1; margin: 14px 0; }
+  .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam .frame { position: absolute; inset: 14%; border: 4px solid var(--gold); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+  .cam .hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 15px; color: #fff; text-shadow: 0 1px 3px #000; }
+  #result { display: none; }
+  .row { display: flex; gap: 10px; }
+  .row input { flex: 1; letter-spacing: .08em; font-size: 22px; }
+  .row button { width: auto; margin-top: 0; padding: 12px 18px; font-size: 18px; }
+  .secondary { background: rgba(255,255,255,.15); color: var(--cream); }
+  .linkbtn { background: none; color: inherit; text-decoration: underline; font-size: 15px; font-weight: 400; padding: 0; width: auto; margin: 0; }
+</style>
+<h1>${esc(business)}</h1>
+<div id="scanning">
+  <div class="cam"><video id="video" playsinline muted></video><div class="frame"></div><div class="hint" id="hint">Point at the customer's QR code</div></div>
+  <form id="typed" class="row" autocomplete="off"><input id="code" placeholder="Or type the code" autocapitalize="characters"><button type="submit" class="secondary">Check</button></form>
+</div>
+<div id="result">
+  <div id="banner" class="banner"></div>
+  <div id="card"></div>
+  <button id="redeem" type="button">Redeem coupon</button>
+  <button id="next" type="button" class="secondary">Scan the next one</button>
+</div>
+<div class="meta" style="margin-top:26px;display:flex;gap:18px;align-items:center"><a style="color:inherit" href="/shop">Your numbers</a>
+<form method="post" action="/scan/logout" style="margin:0"><button class="linkbtn" type="submit">Sign out</button></form></div>`,
+  '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><script src="/jsqr.js" defer></script><script src="/scan.js" defer></script>');
 }
