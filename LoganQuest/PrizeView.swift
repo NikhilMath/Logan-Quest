@@ -34,8 +34,8 @@ struct PrizeView: View {
                     VStack(spacing: 28) {
                         stage(unlocked: unlocked, width: geometry.size.width - 40)
                         caption(unlocked: unlocked)
-                        if isOpen, let coupon = prize.coupon, !coupon.isExpired(), WalletPass.isAvailable {
-                            AddToWalletButton(coupon: coupon, quest: quest)
+                        if isOpen, let coupon = prize.coupon, !coupon.isExpired(), CouponServer.server != nil {
+                            CouponRedeemSection(coupon: coupon, quest: quest)
                                 .transition(.opacity)
                         }
                         if let finished = progress.finishedAt(route, in: quest) {

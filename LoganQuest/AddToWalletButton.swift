@@ -2,7 +2,7 @@ import PassKit
 import SwiftUI
 
 /// Apple's Add to Apple Wallet button under an opened coupon. A tap fetches this install's pass
-/// from the pass server, then shows Wallet's own Add sheet.
+/// from the coupon server, then shows Wallet's own Add sheet.
 struct AddToWalletButton: View {
     let coupon: Coupon
     let quest: Quest
@@ -12,24 +12,18 @@ struct AddToWalletButton: View {
     @State private var failure: String?
 
     var body: some View {
-        VStack(spacing: 10) {
-            WalletButtonView {
-                Task { await add() }
+        WalletButtonView {
+            Task { await add() }
+        }
+        .frame(width: 280, height: 52)
+        .disabled(isLoading)
+        .opacity(isLoading ? 0.4 : 1)
+        .overlay {
+            if isLoading {
+                ProgressView()
+                    .tint(Color.questCream)
+                    .accessibilityLabel("Getting your coupon")
             }
-            .frame(width: 280, height: 52)
-            .disabled(isLoading)
-            .opacity(isLoading ? 0.4 : 1)
-            .overlay {
-                if isLoading {
-                    ProgressView()
-                        .tint(Color.questCream)
-                        .accessibilityLabel("Getting your coupon")
-                }
-            }
-            Text("Show it at \(coupon.business) to use it. It works once.")
-                .font(.footnote)
-                .foregroundStyle(Color.questCream.opacity(0.7))
-                .multilineTextAlignment(.center)
         }
         .sheet(item: $adding) { item in
             AddPassesSheet(controller: item.controller) { adding = nil }
@@ -55,7 +49,7 @@ struct AddToWalletButton: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            let pass = try await WalletPass.fetch(coupon, for: quest)
+            let pass = try await CouponServer.pass(for: coupon, in: quest)
             guard let controller = PKAddPassesViewController(pass: pass) else {
                 failure = "Wallet couldn't open the coupon. Try again later."
                 return
