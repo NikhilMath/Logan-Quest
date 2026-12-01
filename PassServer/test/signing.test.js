@@ -117,6 +117,10 @@ describe('settings from env vars', () => {
     assert.equal(readPem(certs.certPem), certs.certPem);
   });
 
+  test('starts with no coupons yet, before any business signs on', () => {
+    assert.deepEqual(configFromEnv({ ...env, COUPONS: '{}', SHOP_PINS: '{}' }).coupons, {});
+  });
+
   test('names what is missing or wrong', () => {
     assert.throws(() => configFromEnv({ ...env, PASS_CERT_PEM: '' }), /Missing settings: PASS_CERT_PEM/);
     assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"test-shop":"123456"}' }), /at least 8 digits/);

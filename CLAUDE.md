@@ -260,6 +260,85 @@ once approved). For the next version:
   with the page's **Upload** button: the browser pane can't pick local files.
 - Then **Add for Review** → **Submit for Review**.
 
+## Turning on coupon codes and Apple Wallet
+
+If Nikhil says "set up coupons" (or "turn on Wallet", or similar), walk him through this section
+one step at a time, the same way as **Setting up a new Mac**. Do what you can yourself; steps marked
+**(he runs it)** need his Apple or Vercel sign-in. `PassServer/README.md` has the details behind
+each step. Never commit the key, the certificate, a PIN or any setting's value.
+
+Until a business signs on, the prize box holds the badge, and players see nothing new. Steps 1–6
+can still be done ahead of time. Steps 7–8 wait for a business.
+
+0. **Get the code.** If PR #3 (`wallet-coupon`) isn't merged yet, ask Nikhil whether to merge it.
+   If he says yes: `gh pr ready 3 && gh pr merge 3 --merge`, then `git pull --rebase origin main`.
+   Run the server's tests: `cd PassServer && npm install && npm test`. All must pass.
+1. **Make the key and certificate request.** Keep them outside the repo:
+
+   ```bash
+   mkdir -p ~/LoganQuestPass && cd ~/LoganQuestPass
+   openssl req -new -newkey rsa:2048 -nodes -keyout pass-key.pem -out pass.csr -subj "/CN=Logan Quests coupons"
+   ```
+
+2. **(he runs it) Register the Pass Type ID and get its certificate.** Go to
+   https://developer.apple.com/account/resources/identifiers/list/passTypeId and click **+**.
+   Choose **Pass Type IDs**, with description `Logan Quests coupons` and identifier
+   `pass.com.nikhilmath.loganquest.coupon`, and register it. Then open the Pass Type ID, click
+   **Create Certificate**, upload `~/LoganQuestPass/pass.csr`, and download `pass.cer` into
+   `~/LoganQuestPass`. Then convert and check it:
+
+   ```bash
+   cd ~/LoganQuestPass && openssl x509 -inform DER -in pass.cer -out pass-cert.pem
+   openssl x509 -in pass-cert.pem -noout -subject -enddate   # UID=pass.com.nikhilmath.loganquest.coupon, OU=A5SDFXT5VB
+   [ "$(openssl x509 -in pass-cert.pem -noout -modulus)" = "$(openssl rsa -in pass-key.pem -noout -modulus)" ] && echo "key matches"
+   ```
+
+   Put a reminder on his calendar a month before `-enddate`. A lapsed certificate stops new passes.
+3. **(he runs it) Sign in to Vercel:** `npx vercel login`. Vercel's free Hobby plan is for
+   non-commercial use, so if this is a business, he should pick the plan (Pro) himself.
+4. **Make the project.** From `PassServer`: `npx vercel link` and create a project named
+   `logan-quests-coupons`. **(he runs it)** In the Vercel dashboard, open the project, go to
+   **Storage**, then **Upstash for Redis** (free tier), and connect it to the project. That sets
+   `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Check with `npx vercel env ls`.
+5. **Add the settings** for Production. Pipe each value in, so nothing lands in the shell history
+   or the repo:
+
+   ```bash
+   cd PassServer
+   npx vercel env add PASS_CERT_PEM production < ~/LoganQuestPass/pass-cert.pem
+   npx vercel env add PASS_KEY_PEM production < ~/LoganQuestPass/pass-key.pem
+   printf %s pass.com.nikhilmath.loganquest.coupon | npx vercel env add PASS_TYPE_ID production
+   printf %s A5SDFXT5VB | npx vercel env add TEAM_ID production
+   printf %s '{}' | npx vercel env add COUPONS production      # no business yet
+   printf %s '{}' | npx vercel env add SHOP_PINS production
+   ```
+
+   Optional: `SUPPORT_CONTACT` (printed on the shop guide) and `ALERT_WEBHOOK_URL` (a Slack or
+   Discord webhook for a wave of wrong PINs).
+6. **Deploy and check:** `npx vercel deploy --prod`. Then
+   `curl https://<project>.vercel.app/health` must print `{"ok":true}`. A 503 names the setting
+   that's missing or wrong. Then set `CouponServer.productionServer` in
+   `LoganQuest/CouponServer.swift` to that URL, build, look at it in the simulator, and commit and
+   push as usual. Nothing shows until the prize is a coupon.
+7. **When a business signs on** (only with the business and wording Nikhil gives), do all of this
+   in one commit:
+   - Make the `prize` a `.coupon(…)` in `Quest.swift` (see **Put a business on the coupon**).
+   - Replace `COUPONS` and `SHOP_PINS` on Vercel (`npx vercel env rm COUPONS production`, then add
+     again). `COUPONS` must match `Quest.swift` exactly. `PassServer/README.md` shows the shape,
+     including the shop's coordinates for the lock screen. Make a PIN with
+     `python3 -c "import secrets; print(f'{secrets.randbelow(10**8):08d}')"`, show it to Nikhil
+     once, and don't write it anywhere else.
+   - Paste the privacy policy, App Privacy and review-note changes from `AppStore/listing.md`
+     ("When the coupon comes back").
+   - Redeploy: `npx vercel deploy --prod`.
+8. **Set up the shop:** print `https://<project>.vercel.app/guide` and follow it on the shop's
+   phone or iPad: open `/scan`, Add to Home Screen, sign in with the PIN.
+9. **(he runs it) Test on his iPhone** from TestFlight:
+   - Finish the quest (type `Nikhil` at each stop) and open the prize box. The QR code shows.
+   - Tap **Add to Apple Wallet**. The pass goes into Wallet.
+   - Scan it with the shop scanner and redeem it. The app, and then the Wallet pass, show **Used**.
+10. **(he runs it) Submit the App Store update** with the new App Privacy answers.
+
 ## Everyday tasks
 
 - **Add a quest:** add a `Quest` to `Quest.all` in `LoganQuest/Quest.swift`, with its `routes`,
