@@ -15,6 +15,13 @@ struct PrizeView: View {
 
     private let boxSize: CGFloat = 200
 
+    private var prize: Prize {
+        #if DEBUG
+        if DebugScreen.sampleCoupon { return .sample }
+        #endif
+        return quest.prize
+    }
+
     var body: some View {
         let unlocked = progress.isComplete(route, in: quest)
         ZStack {
@@ -27,6 +34,10 @@ struct PrizeView: View {
                     VStack(spacing: 28) {
                         stage(unlocked: unlocked, width: geometry.size.width - 40)
                         caption(unlocked: unlocked)
+                        if isOpen, let coupon = prize.coupon, !coupon.isExpired(), WalletPass.isAvailable {
+                            AddToWalletButton(coupon: coupon, quest: quest)
+                                .transition(.opacity)
+                        }
                         if let finished = progress.finishedAt(route, in: quest) {
                             proof(finishedAt: finished)
                                 .padding(.top, 12)
@@ -67,7 +78,7 @@ struct PrizeView: View {
     /// The box, and the prize that rises out of it.
     private func stage(unlocked: Bool, width: CGFloat) -> some View {
         let s = boxSize
-        let coupon = quest.prize.coupon
+        let coupon = prize.coupon
         let couponWidth = min(width, 400)
         let couponHeight = couponWidth * CouponView.aspect
         // Once a coupon is out, the empty box shrinks to make room for it.
@@ -101,7 +112,7 @@ struct PrizeView: View {
                 }
 
                 // Starts small and hidden inside the box, behind its front.
-                switch quest.prize.item {
+                switch prize.item {
                 case .coupon(let coupon):
                     CouponView(coupon: coupon, quest: quest, width: couponWidth)
                         .scaleEffect(isOpen ? 1 : 0.2, anchor: .bottom)
@@ -136,21 +147,21 @@ struct PrizeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isOpen ? coupon?.spokenDescription() ?? quest.prize.title : unlocked ? "Open the prize box" : "Prize box, locked")
+        .accessibilityLabel(isOpen ? coupon?.spokenDescription() ?? prize.title : unlocked ? "Open the prize box" : "Prize box, locked")
     }
 
     private var prizeDetail: String {
-        if let coupon = quest.prize.coupon, coupon.isExpired() {
+        if let coupon = prize.coupon, coupon.isExpired() {
             return "This coupon ran out after \(coupon.lastDayText)."
         }
-        return quest.prize.detail
+        return prize.detail
     }
 
     @ViewBuilder
     private func caption(unlocked: Bool) -> some View {
         VStack(spacing: 10) {
             if isOpen {
-                Text(quest.prize.title)
+                Text(prize.title)
                     .font(.largeTitle.bold())
                 Text(prizeDetail)
                     .font(.title3)
