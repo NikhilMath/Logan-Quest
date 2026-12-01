@@ -53,7 +53,10 @@ struct CouponRedeemSection: View {
             } else if let failure {
                 Text(failure)
                     .font(.subheadline)
-                Button("Try Again") { Task { await load() } }
+                // The card's navy text would otherwise hide the label on the navy button.
+                Button { Task { await load() } } label: {
+                    Text("Try Again").foregroundStyle(Color.questCream)
+                }
                     .buttonStyle(.borderedProminent)
                     .tint(Color.questNavy)
             } else {
