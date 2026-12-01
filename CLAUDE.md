@@ -270,6 +270,13 @@ each step. Never commit the key, the certificate, a PIN or any setting's value.
 Until a business signs on, the prize box holds the badge, and players see nothing new. Steps 1–6
 can still be done ahead of time. Steps 7–8 wait for a business.
 
+**Where it stands:** steps 0–6 were done on 2026-12-01. The server is the Vercel project
+`logan-quest-coupons` (team Logan Quest, Hobby plan for now) at
+https://logan-quest-coupons.vercel.app, with the free Upstash database `upstash-kv-red-xylophone`
+(Portland, eviction off: keep it off, or used coupons could be forgotten and work again). The
+key and certificate are in `~/LoganQuestPass` on Nikhil's Mac; the certificate runs out on
+2027-12-31. `COUPONS` and `SHOP_PINS` are still `{}`. Next is step 7, once a business signs on.
+
 0. **Get the code.** If PR #3 (`wallet-coupon`) isn't merged yet, ask Nikhil whether to merge it.
    If he says yes: `gh pr ready 3 && gh pr merge 3 --merge`, then `git pull --rebase origin main`.
    Run the server's tests: `cd PassServer && npm install && npm test`. All must pass.
@@ -297,7 +304,7 @@ can still be done ahead of time. Steps 7–8 wait for a business.
 3. **(he runs it) Sign in to Vercel:** `npx vercel login`. Vercel's free Hobby plan is for
    non-commercial use, so if this is a business, he should pick the plan (Pro) himself.
 4. **Make the project.** From `PassServer`: `npx vercel link` and create a project named
-   `logan-quests-coupons`. **(he runs it)** In the Vercel dashboard, open the project, go to
+   `logan-quest-coupons`. **(he runs it)** In the Vercel dashboard, open the project, go to
    **Storage**, then **Upstash for Redis** (free tier), and connect it to the project. That sets
    `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Check with `npx vercel env ls`.
 5. **Add the settings** for Production. Pipe each value in, so nothing lands in the shell history

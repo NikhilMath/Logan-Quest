@@ -9,9 +9,9 @@ import PassKit
 /// Adding a pass needs no entitlement; only the server holds the Pass Type ID certificate.
 @MainActor
 enum CouponServer {
-    /// The deployed server, such as https://logan-quests-passes.vercel.app (no trailing slash).
+    /// The deployed server (no trailing slash).
     /// While it's nil, coupons show without a code, the way they did before.
-    static let productionServer: URL? = nil
+    static let productionServer: URL? = URL(string: "https://logan-quest-coupons.vercel.app")
 
     static var server: URL? {
         #if DEBUG
