@@ -3,6 +3,7 @@
 // inside the function bundle (Vercel only bundles files the code imports).
 // Run `npm run assets` after changing anything in model/ or certs/; a test checks it's current.
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 export function assetsSource() {
   const read = (dir) => fs.readdirSync(new URL(`../${dir}/`, import.meta.url)).sort()
@@ -26,7 +27,8 @@ export const JS_QR = ${JSON.stringify(jsqr)};
 `;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL escapes spaces and "&" the way import.meta.url does, so this works in any folder.
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   fs.writeFileSync(new URL('../src/assets.js', import.meta.url), assetsSource());
   console.log('Wrote src/assets.js');
 }
