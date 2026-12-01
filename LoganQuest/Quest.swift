@@ -200,7 +200,8 @@ extension Quest {
         // The App Store launch has no business on board yet, so the prize box holds the
         // quest's badge (Nikhil chose this on 2026-11-29). Once a business signs on, swap this
         // for `.coupon(Coupon(business:offer:terms:goodThrough:))` with its name and the agreed
-        // offer, and keep the pitch coupon in Partners matching.
+        // offer, and keep the pitch coupon in Partners and the pass server's COUPONS setting
+        // (PassServer/README.md) matching.
         prize: Prize(
             title: "Downtown Logan badge",
             detail: "It's saved under My Progress, and it stays even if you reset and play again.",

@@ -114,3 +114,55 @@ keywords.
 | App Review contact | Nikhil Math, his phone number, and erulemath@gmail.com (only Apple sees these) |
 | App Review notes | Paste the text from `AppStore/review-notes.md` |
 | Version release | **Automatically release this version** as soon as it's approved |
+
+## When the coupon comes back: coupon codes and Apple Wallet
+
+Once a business's coupon is back in the prize box and `CouponServer.productionServer` is set
+(`PassServer/README.md`), the app talks to the coupon server. The "no server" lines in the
+privacy policy, the App Privacy answers and the review notes stop being true, so change all three
+in the same commit as the coupon. Nothing below applies while the prize is a badge, because the
+app never contacts the server then.
+
+**What the server gets**, and only when a coupon prize box is opened:
+
+- the quest's ID and the coupon's wording;
+- a random ID the app makes for itself, kept in the keychain;
+- the network address the request comes from, used only to stop one network from taking
+  hundreds of coupons.
+
+It keeps the coupon's code, when it was given out and when a shop redeemed it. It never gets a
+name, email, Apple Account, location or progress.
+
+**Privacy policy.** Replace "The app has no server, no analytics, no ads and no tracking" with
+"The app has no analytics, no ads and no tracking", then add this section after "Where it's
+kept":
+
+```markdown
+## Coupons
+
+When a quest's prize is a coupon from a Logan business, opening the prize box asks our coupon
+server for your own copy, with a code that shop staff scan and redeem once. To give you one
+coupon and not one per tap, the app sends a random ID it makes for itself (not your name, email,
+Apple Account or location), the quest and the coupon. The server keeps your coupon's code, when
+it was given out and when it was redeemed, so the shop can see how many coupons were used. If you
+add the coupon to Apple Wallet, Wallet checks with the same server to show when it's been used.
+```
+
+Also change "We never receive any of this" to "We never receive any of this, except the coupon
+details above."
+
+**App Privacy** in App Store Connect:
+
+| Question | Answer |
+| --- | --- |
+| Do you or your third-party partners collect data from this app? | **Yes** |
+| Data type | Identifiers → **Device ID** (the random ID above) |
+| Purpose | App Functionality |
+| Linked to the user's identity? | No |
+| Used for tracking? | No |
+
+**Review notes.** Replace "The app has no server, so no account is created anywhere and nothing
+is sent to us." with "No account is created anywhere. Opening a coupon prize asks our coupon
+server for a one-time code, which shop staff redeem on a web page with the shop's PIN; reviewers
+don't need to redeem it." Change THE PRIZE to describe the coupon, and keep "It isn't a contest,
+sweepstakes or drawing".
