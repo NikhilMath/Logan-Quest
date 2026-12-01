@@ -27,6 +27,7 @@ Shop ──────────────────▶ /shop ──PIN�
 | `GET /r/<code>` | Staff, by scanning the QR code | Shows the coupon and whether it's ready, used or expired. |
 | `POST /r/<code>` | Staff, entering the shop PIN | Redeems it exactly once (a Redis `SET NX`, so two phones can't both win), then tells Wallet to update. |
 | `GET /r` | Staff | A box for typing the code printed under the QR code. |
+| `/scan` | Each shop's phone or tablet | **The shop scanner.** Sign in once with the shop PIN, which lasts 90 days. The camera reads the customer's QR code, and one tap redeems it. |
 | `/shop` | Each shop | Signs in with the shop PIN. Shows coupons given out and redeemed this month, last month and all time, plus the latest redemptions. |
 | `/passkit/v1/...` | Wallet itself | Apple's [pass web service](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes): registration, updates, logs. After redeeming, the pass in Wallet turns to **Used** and is voided. |
 | `GET /health` | You | `{"ok":true}` |
@@ -34,6 +35,9 @@ Shop ──────────────────▶ /shop ──PIN�
 Limits:
 - Five wrong PINs lock that coupon for 15 minutes.
 - Ten wrong PINs lock that phone's network for 15 minutes.
+- **100 wrong PINs from anywhere pause PIN entry for everyone for 15 minutes.** This stops
+  someone guessing from thousands of networks at once, and sends one alert. Signed-in scanners
+  keep working while it's paused.
 - One network can get 60 new coupons an hour.
 
 ## Settings (env vars)
@@ -46,9 +50,10 @@ Limits:
 | `PASS_KEY_PEM` | Its private key (PEM). Same. |
 | `PASS_KEY_PASSPHRASE` | Only if the key is encrypted |
 | `COUPONS` | JSON: each quest's coupon, matching `LoganQuest/Quest.swift` exactly (see below) |
-| `SHOP_PINS` | JSON: each shop's PIN, 6+ digits, such as `{"handles":"583920"}` |
+| `SHOP_PINS` | JSON: each shop's PIN, 8+ digits and different for every shop, such as `{"example-shop":"58392047"}` |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set for you by Vercel's Upstash for Redis integration. `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work. |
 | `PUBLIC_URL` | Optional. Defaults to the Vercel production URL. Set it if you add a custom domain. |
+| `ALERT_WEBHOOK_URL` | Optional. A Slack or Discord webhook that hears about a wave of wrong PINs. |
 | `APP_STORE_ID` | Optional. Defaults to Logan Quests' App Store ID, 6837729579, which links the pass back to the app. |
 
 `COUPONS` looks like this:
@@ -73,6 +78,9 @@ Limits:
   them, and the server refuses a mismatch ("This coupon isn't set up for Wallet yet"). That way, a
   pass never shows an offer the app doesn't.
 - `shop` names the PIN in `SHOP_PINS` that redeems it. Each shop needs its own PIN.
+- `campaign` is optional, a short label like `"2027-spring"`. Change it to start a new round of the
+  same quest's reward. Every phone can then get one new coupon, and codes from the old round stop
+  working.
 - `latitude` and `longitude` are optional: the shop's door. Near it, the Wallet pass shows up on
   the lock screen. Get them from Apple Maps with `Tools/walk_time.swift "<shop name> Logan"`.
 
@@ -126,7 +134,8 @@ reminder on your calendar to renew it.
    - `PASS_TYPE_ID`: `pass.com.nikhilmath.loganquest.coupon`
    - `TEAM_ID`: `A5SDFXT5VB`
    - `COUPONS`: the agreed coupon, matching `Quest.swift`
-   - `SHOP_PINS`: a 6-digit PIN per shop. Give each shop its PIN in person.
+   - `SHOP_PINS`: an 8-digit PIN per shop. Give each shop its PIN in person.
+   - `ALERT_WEBHOOK_URL` (optional): a Slack or Discord webhook. It gets a message if 100 wrong PINs arrive within 15 minutes.
 4. Redeploy so the settings take effect. Check it:
 
    ```bash
@@ -141,15 +150,26 @@ reminder on your calendar to renew it.
 In `LoganQuest/CouponServer.swift`, set `productionServer` to the Vercel URL. While it's `nil`, the
 code and the Wallet button stay hidden. They only show on a prize box that holds a coupon.
 
-### 4. Tell each shop
+### 4. Set up each shop
 
-Each shop needs three things:
+On the shop's phone or tablet (any phone with a camera, including the iPad most counter systems
+run on):
 
-- its PIN;
-- the page staff use if a QR code won't scan: `https://<your-project>.vercel.app/r`;
-- the page for its numbers: `https://<your-project>.vercel.app/shop`.
+1. Open `https://<your-project>.vercel.app/scan` in Safari, tap **Share**, then **Add to Home
+   Screen**.
+2. Open it from the home screen and sign in with the shop's PIN. It stays signed in for 90 days.
+3. To redeem: the customer shows the code in the app or in Wallet. Staff open the scanner, point
+   it at the code, check the offer, and tap **Redeem coupon**. Green means give the reward. Ring
+   the reward up in the till however the shop already does a comp or discount.
 
-Staff scan the customer's QR code with the iPhone camera, type the PIN, and tap **Redeem coupon**.
+The scanner only reads our 12-character codes and checks them with this server. A QR code that
+points anywhere else does nothing, so a customer can't show a fake "redeemed" page. Staff should
+always use the scanner, not the phone's camera app.
+
+Without the scanner, staff can still scan with the camera app and type the PIN on `/r/<code>`, or
+type a code at `/r`. The shop sees its numbers at `/shop`.
+
+Changing a shop's PIN in `SHOP_PINS` signs out every phone that used the old one.
 
 ### 5. Update the privacy text
 
@@ -163,7 +183,7 @@ Make those changes in the same commit that puts the coupon back in the prize box
 cd PassServer
 npm install
 npm test        # signing, redeeming and the Wallet web service, against throwaway certificates
-npm run dev     # a local server with a made-up sample coupon; the shop PIN is 123456
+npm run dev     # a local server with a made-up sample coupon; the shop PIN is 12345678
 ```
 
 To see the code and the button in the simulator against `npm run dev`, use a Debug build:
