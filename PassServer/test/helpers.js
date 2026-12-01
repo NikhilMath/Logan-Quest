@@ -18,6 +18,13 @@ export const COUPON = {
   terms: 'One per person.',
   lastDay: '2027-06-30',
   questTitle: 'Downtown Logan',
+  latitude: 41.7355,
+  longitude: -111.8344,
+};
+
+export const OTHER_PIN = '135799';
+export const OTHER_COUPON = {
+  shop: 'other-shop', business: 'Other Shop', offer: 'Other offer', terms: 'None.', lastDay: '2027-06-30', questTitle: 'Other',
 };
 
 let certs;
@@ -35,8 +42,9 @@ export async function startServer({ now = Date.parse('2026-12-01T18:00:00Z') } =
     passTypeId: PASS_TYPE_ID,
     teamId: TEAM_ID,
     publicUrl: 'https://passes.example.test',
-    coupons: { 'downtown-logan': COUPON },
-    shopPins: { 'test-shop': PIN },
+    appStoreId: 6837729579,
+    coupons: { 'downtown-logan': COUPON, 'other-quest': OTHER_COUPON },
+    shopPins: { 'test-shop': PIN, 'other-shop': OTHER_PIN },
   };
   const app = createApp({
     config,
@@ -64,8 +72,8 @@ export function issueBody(overrides = {}) {
   };
 }
 
-export async function issue(base, overrides = {}, headers = {}) {
-  return fetch(`${base}/passes`, {
+export async function issue(base, overrides = {}, headers = {}, path = '/passes') {
+  return fetch(`${base}${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(issueBody(overrides)),

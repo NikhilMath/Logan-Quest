@@ -76,3 +76,46 @@ ${message ? `<div class="banner bad">${esc(message)}</div>` : ''}
 export function notFoundPage() {
   return page('Not found', `<div class="banner bad">No coupon has that code.</div><p><a style="color:inherit" href="/r">Type a code instead</a></p>`);
 }
+
+/** Where a shop signs in with its PIN to see its numbers. */
+export function shopLoginPage(message) {
+  return page('Shop numbers', `<h1>Your coupon numbers</h1>
+${message ? `<div class="banner bad">${esc(message)}</div>` : ''}
+<form method="post" action="/shop" autocomplete="off">
+<label for="pin">Shop PIN</label>
+<input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" required autofocus>
+<button type="submit">Show my numbers</button>
+</form>`);
+}
+
+const monthName = (month) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+
+/** A shop's coupons: how many players got one and how many came in to use it. */
+export function shopStatsPage({ coupons, redeemed, recent, month, lastMonth }) {
+  const row = (label, n) => `<tr><td>${esc(label)}</td><td class="n">${n.month}</td><td class="n">${n.lastMonth}</td><td class="n">${n.all}</td></tr>`;
+  const issued = coupons.reduce((sum, c) => ({
+    month: sum.month + c.issued.month, lastMonth: sum.lastMonth + c.issued.lastMonth, all: sum.all + c.issued.all,
+  }), { month: 0, lastMonth: 0, all: 0 });
+  const offers = coupons.map(({ coupon }) => `<div class="offer">${esc(coupon.offer)}<div class="meta">${esc(coupon.questTitle)} quest · good through ${esc(coupon.lastDay)}</div></div>`).join('');
+  const list = recent.length
+    ? `<ul class="recent">${recent.map((r) => `<li><span>${esc(when(r.at))}</span><code>${esc(r.serial)}</code></li>`).join('')}</ul>`
+    : '<p class="meta">None yet.</p>';
+  return page('Shop numbers', `<style>
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 16px; }
+  th, td { padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,.15); text-align: left; }
+  th { font-size: 12px; letter-spacing: .06em; color: var(--gold); }
+  .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .recent { list-style: none; padding: 0; margin: 0; font-size: 15px; }
+  .recent li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+</style>
+<h1>${esc(coupons[0]?.coupon.business ?? 'Your shop')}</h1>
+${offers}
+<table>
+<tr><th></th><th class="n">${esc(monthName(month).split(' ')[0].toUpperCase())}</th><th class="n">${esc(monthName(lastMonth).split(' ')[0].toUpperCase())}</th><th class="n">ALL TIME</th></tr>
+${row('Players who got the coupon', issued)}
+${row('Redeemed at your counter', redeemed)}
+</table>
+<h2 style="font-size:18px;margin:22px 0 6px">Latest redemptions</h2>
+${list}
+<p class="meta" style="margin-top:22px">Months are Logan time. <a style="color:inherit" href="/shop">Sign out</a></p>`);
+}

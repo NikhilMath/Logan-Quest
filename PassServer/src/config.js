@@ -38,6 +38,8 @@ export function configFromEnv(env = process.env) {
     if (!/^\d{6,}$/.test(String(pin))) throw new Error(`SHOP_PINS["${shop}"] must be at least 6 digits.`);
     shopPins[shop] = String(pin);
   }
+  // A shop signs in to /shop with just its PIN, so no two shops can share one.
+  if (new Set(Object.values(shopPins)).size !== Object.keys(shopPins).length) throw new Error('Each shop in SHOP_PINS needs its own PIN.');
   const coupons = parseCoupons(env.COUPONS);
   for (const [questId, coupon] of Object.entries(coupons)) {
     if (!shopPins[coupon.shop]) throw new Error(`COUPONS["${questId}"] is for shop "${coupon.shop}", which has no PIN in SHOP_PINS.`);
@@ -45,6 +47,8 @@ export function configFromEnv(env = process.env) {
 
   return {
     passTypeId: env.PASS_TYPE_ID,
+    // Logan Quests on the App Store (apps.apple.com/app/id6837729579). Public, so it has a default.
+    appStoreId: Number(env.APP_STORE_ID ?? 6837729579),
     teamId: env.TEAM_ID,
     publicUrl,
     coupons,

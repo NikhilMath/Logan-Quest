@@ -122,6 +122,9 @@ describe('settings from env vars', () => {
     assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"test-shop":"1234"}' }), /at least 6 digits/);
     assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"elsewhere":"123456"}' }), /no PIN/);
     assert.throws(() => configFromEnv({ ...env, COUPONS: '{"q":{"shop":"test-shop"}}' }), /needs "business"/);
+    assert.throws(() => configFromEnv({ ...env, SHOP_PINS: '{"test-shop":"246810","b":"246810"}' }), /its own PIN/);
+    const noLon = JSON.stringify({ q: { ...COUPON, longitude: undefined, latitude: 41.7 } });
+    assert.throws(() => configFromEnv({ ...env, COUPONS: noLon }), /both "latitude" and "longitude"/);
   });
 });
 

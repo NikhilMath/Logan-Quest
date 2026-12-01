@@ -32,6 +32,20 @@ export function lastDayText(coupon) {
   });
 }
 
+/** "2026-11" for the month it is in Logan at that instant. */
+export function loganMonth(ms) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: LOGAN_TIME_ZONE, year: 'numeric', month: '2-digit' })
+    .formatToParts(new Date(ms));
+  const get = (type) => parts.find((p) => p.type === type).value;
+  return `${get('year')}-${get('month')}`;
+}
+
+/** "2026-11" → "2026-10" */
+export function previousMonth(month) {
+  const [year, m] = month.split('-').map(Number);
+  return m === 1 ? `${year - 1}-12` : `${year}-${String(m - 1).padStart(2, '0')}`;
+}
+
 /** Checks the COUPONS env var's shape, so a typo fails at startup with a clear message. */
 export function parseCoupons(json) {
   const coupons = JSON.parse(json);
@@ -40,6 +54,11 @@ export function parseCoupons(json) {
       if (typeof c[field] !== 'string' || !c[field]) throw new Error(`COUPONS["${questId}"] needs "${field}".`);
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c.lastDay)) throw new Error(`COUPONS["${questId}"].lastDay must look like 2026-12-31.`);
+    const hasLat = c.latitude !== undefined, hasLon = c.longitude !== undefined;
+    if (hasLat !== hasLon) throw new Error(`COUPONS["${questId}"] needs both "latitude" and "longitude", or neither.`);
+    if (hasLat && !(Math.abs(c.latitude) <= 90 && Math.abs(c.longitude) <= 180)) {
+      throw new Error(`COUPONS["${questId}"] latitude and longitude must be numbers, like 41.7355 and -111.8344.`);
+    }
   }
   return coupons;
 }
@@ -73,6 +92,16 @@ export function couponPassJson({ record, coupon, redemption, config }) {
     webServiceURL: `${config.publicUrl}/passkit`,
     authenticationToken: record.token,
     sharingProhibited: true,
+    // Links the pass back to Logan Quests on the App Store.
+    ...(config.appStoreId ? { associatedStoreIdentifiers: [config.appStoreId] } : {}),
+    // Near the shop, the coupon shows up on the lock screen.
+    ...(coupon.latitude !== undefined && !redemption ? {
+      locations: [{
+        latitude: coupon.latitude,
+        longitude: coupon.longitude,
+        relevantText: `Your ${coupon.business} coupon from Logan Quests`,
+      }],
+    } : {}),
     barcodes: [{
       format: 'PKBarcodeFormatQR',
       message: redeemUrl,

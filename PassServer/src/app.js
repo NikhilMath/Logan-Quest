@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { buildPkpass } from './pkpass.js';
-import { couponPassJson, isExpired } from './coupon.js';
-import { lookupPage, notFoundPage, redeemPage } from './pages.js';
+import { couponPassJson, isExpired, loganMonth, previousMonth } from './coupon.js';
+import { lookupPage, notFoundPage, redeemPage, shopLoginPage, shopStatsPage } from './pages.js';
 
 // Crockford base32: no I, L, O or U, so a code read aloud or typed can't be misread.
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -19,7 +19,7 @@ export function normalizeSerial(text) {
 }
 
 const LIMITS = {
-  newPassesPerIpPerHour: 60, // a campus shares a few IPs, so this is loose
+  newCouponsPerIpPerHour: 60, // a campus shares a few IPs, so this is loose
   wrongPinsPerCoupon: 5,
   wrongPinsPerIp: 10,
   lockSeconds: 15 * 60,
@@ -51,13 +51,23 @@ function send(res, status, body = '', headers = {}) {
   for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
   res.end(body);
 }
-const json = (res, status, value) => send(res, status, JSON.stringify(value), { 'content-type': 'application/json' });
+const json = (res, status, value) => send(res, status, JSON.stringify(value), {
+  'content-type': 'application/json',
+  'cache-control': 'no-store',
+});
 const html = (res, status, text) => send(res, status, text, {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'no-store',
   'x-frame-options': 'DENY',
   'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
 });
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /**
  * The whole server as one (req, res) handler, so Vercel, the local dev server and the tests all
@@ -73,6 +83,10 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     const record = JSON.parse(raw);
     const redeemedRaw = await store.get(redeemedKey(serial));
     return { record, coupon: config.coupons[record.questId], redemption: redeemedRaw ? JSON.parse(redeemedRaw) : null };
+  }
+
+  function stateOf({ coupon, redemption }) {
+    return redemption ? 'used' : isExpired(coupon, now()) ? 'expired' : 'ready';
   }
 
   async function pkpass({ record, coupon, redemption }) {
@@ -94,29 +108,35 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     return count > limit;
   }
 
-  // POST /passes {questId, installId, business, offer, lastDay} → a signed coupon pass.
-  // The same install asking again gets the same coupon (same serial), never a second one.
-  async function issue(req, res, ip) {
+  async function count(...keys) {
+    for (const key of keys) await store.incr(key);
+  }
+
+  /**
+   * Finds or makes this install's coupon. Body: {questId, installId, business, offer, lastDay}.
+   * The same install asking again gets the same coupon (same code), never a second one.
+   */
+  async function claim(req, ip) {
     const body = await readBody(req);
-    if (!body) return json(res, 400, { error: 'Send JSON.' });
+    if (!body) throw new HttpError(400, 'Send JSON.');
     const { questId, installId } = body;
-    const coupon = config.coupons[questId];
-    if (!coupon) return json(res, 404, { error: 'This quest has no Wallet coupon.' });
+    const coupon = Object.hasOwn(config.coupons, questId ?? '') ? config.coupons[questId] : null;
+    if (!coupon) throw new HttpError(404, 'This quest has no coupon.');
     if (body.business !== coupon.business || body.offer !== coupon.offer || body.lastDay !== coupon.lastDay) {
       // The app and the server disagree about the coupon: COUPONS needs updating to match Quest.swift.
       log.warn?.(`Coupon mismatch for ${questId}`);
-      return json(res, 409, { error: "This coupon isn't set up for Wallet yet." });
+      throw new HttpError(409, "This coupon isn't set up yet.");
     }
-    if (isExpired(coupon, now())) return json(res, 410, { error: 'This coupon has expired.' });
+    if (isExpired(coupon, now())) throw new HttpError(410, 'This coupon has expired.');
     if (typeof installId !== 'string' || !/^[A-Za-z0-9-]{16,64}$/.test(installId)) {
-      return json(res, 400, { error: 'Missing installId.' });
+      throw new HttpError(400, 'Missing installId.');
     }
 
     const installKey = `install:${questId}:${installId}`;
     let serial = await store.get(installKey);
     if (!serial) {
-      if (await tooMany(`rate:issue:${ip}`, LIMITS.newPassesPerIpPerHour, 3600)) {
-        return json(res, 429, { error: 'Too many coupons from this network. Try again later.' });
+      if (await tooMany(`rate:issue:${ip}`, LIMITS.newCouponsPerIpPerHour, 3600)) {
+        throw new HttpError(429, 'Too many coupons from this network. Try again later.');
       }
       const candidate = newSerial();
       const won = await store.set(installKey, candidate, { nx: true });
@@ -128,20 +148,39 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
           issuedAt: now(), updatedAt: now(),
         };
         await store.set(passKey(serial), JSON.stringify(record));
+        await count(`count:issued:${questId}:${loganMonth(now())}`, `count:issued:${questId}:all`);
       }
     }
     const pass = await loadPass(serial);
-    if (!pass) return json(res, 503, { error: 'Try again in a moment.' });
-    sendPass(res, await pkpass(pass), pass.record);
+    if (!pass) throw new HttpError(503, 'Try again in a moment.');
+    return pass;
+  }
+
+  function couponJson(pass) {
+    return {
+      code: pass.record.serial,
+      redeemUrl: `${config.publicUrl}/r/${pass.record.serial}`,
+      state: stateOf(pass),
+      redeemedAt: pass.redemption ? new Date(pass.redemption.at).toISOString() : null,
+    };
   }
 
   // The staff page for one coupon.
   async function redeemView(res, serial) {
     const pass = await loadPass(serial);
     if (!pass?.coupon) return html(res, 404, notFoundPage());
-    const { coupon, redemption } = pass;
-    const state = redemption ? 'used' : isExpired(coupon, now()) ? 'expired' : 'ready';
-    html(res, 200, redeemPage({ coupon, serial, state, redeemedAt: redemption?.at }));
+    html(res, 200, redeemPage({ coupon: pass.coupon, serial, state: stateOf(pass), redeemedAt: pass.redemption?.at }));
+  }
+
+  async function pinLocked(keys) {
+    const counts = await Promise.all(keys.map(([key]) => store.get(key)));
+    return keys.some(([, limit], i) => Number(counts[i]) >= limit);
+  }
+
+  async function countWrongPin(keys) {
+    for (const [key] of keys) {
+      if ((await store.incr(key)) === 1) await store.expire(key, LIMITS.lockSeconds);
+    }
   }
 
   async function redeem(req, res, serial, ip) {
@@ -154,18 +193,13 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     if (isExpired(coupon, now())) return show(410, 'expired');
 
     const failsCoupon = `fails:coupon:${serial}`;
-    const failsIp = `fails:ip:${ip}`;
-    const [byCoupon, byIp] = await Promise.all([store.get(failsCoupon), store.get(failsIp)]);
-    if (Number(byCoupon) >= LIMITS.wrongPinsPerCoupon || Number(byIp) >= LIMITS.wrongPinsPerIp) {
-      return show(429, 'locked');
-    }
+    const limits = [[failsCoupon, LIMITS.wrongPinsPerCoupon], [`fails:ip:${ip}`, LIMITS.wrongPinsPerIp]];
+    if (await pinLocked(limits)) return show(429, 'locked');
 
     const body = (await readBody(req)) ?? {};
     const pin = config.shopPins[coupon.shop];
     if (!pin || !safeEqual(String(body.pin ?? '').trim(), pin)) {
-      for (const key of [failsCoupon, failsIp]) {
-        if ((await store.incr(key)) === 1) await store.expire(key, LIMITS.lockSeconds);
-      }
+      await countWrongPin(limits);
       return show(403, 'wrongPin');
     }
 
@@ -179,8 +213,56 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
     record.updatedAt = at;
     await store.set(passKey(serial), JSON.stringify(record));
     await store.del(failsCoupon);
+    await store.sadd(`shop:redeemed:${coupon.shop}`, serial);
+    await count(`count:redeemed:${coupon.shop}:${loganMonth(at)}`, `count:redeemed:${coupon.shop}:all`);
     await notifyDevices(serial);
     show(200, 'redeemed');
+  }
+
+  // A shop signs in with its PIN to see how many coupons it has redeemed.
+  async function shopStats(req, res, ip) {
+    const limits = [[`fails:ip:${ip}`, LIMITS.wrongPinsPerIp]];
+    if (await pinLocked(limits)) return html(res, 429, shopLoginPage('Too many wrong PINs. Wait 15 minutes and try again.'));
+    const body = (await readBody(req)) ?? {};
+    const typed = String(body.pin ?? '').trim();
+    // Check every shop's PIN, so the time taken doesn't hint at which one matched.
+    let shop = null;
+    for (const [name, pin] of Object.entries(config.shopPins)) {
+      if (safeEqual(typed, pin) && typed) shop = name;
+    }
+    if (!shop) {
+      await countWrongPin(limits);
+      return html(res, 403, shopLoginPage("That PIN isn't right."));
+    }
+
+    const month = loganMonth(now());
+    const lastMonth = previousMonth(month);
+    const num = async (key) => Number(await store.get(key)) || 0;
+    const quests = Object.entries(config.coupons).filter(([, c]) => c.shop === shop);
+    const coupons = [];
+    for (const [questId, coupon] of quests) {
+      coupons.push({
+        coupon,
+        issued: {
+          month: await num(`count:issued:${questId}:${month}`),
+          lastMonth: await num(`count:issued:${questId}:${lastMonth}`),
+          all: await num(`count:issued:${questId}:all`),
+        },
+      });
+    }
+    const redeemed = {
+      month: await num(`count:redeemed:${shop}:${month}`),
+      lastMonth: await num(`count:redeemed:${shop}:${lastMonth}`),
+      all: await num(`count:redeemed:${shop}:all`),
+    };
+    const serials = await store.smembers(`shop:redeemed:${shop}`);
+    const recent = [];
+    for (const serial of serials) {
+      const raw = await store.get(redeemedKey(serial));
+      if (raw) recent.push({ serial, at: JSON.parse(raw).at });
+    }
+    recent.sort((a, b) => b.at - a.at);
+    html(res, 200, shopStatsPage({ coupons, redeemed, recent: recent.slice(0, 25), month, lastMonth }));
   }
 
   // Tell every iPhone holding this pass to fetch it again, so Wallet shows it as used.
@@ -287,8 +369,27 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
       const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
       const ip = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? req.socket?.remoteAddress ?? '?').split(',')[0].trim();
 
-      if (path === '/health') return json(res, 200, { ok: true });
-      if (path === '/passes' && req.method === 'POST') return await issue(req, res, ip);
+      try {
+        if (path === '/health') return json(res, 200, { ok: true });
+
+        // The app: a signed Wallet pass, or just the code to show on screen. Same coupon either way.
+        if (path === '/passes' && req.method === 'POST') {
+          const pass = await claim(req, ip);
+          return sendPass(res, await pkpass(pass), pass.record);
+        }
+        if (path === '/coupons' && req.method === 'POST') return json(res, 200, couponJson(await claim(req, ip)));
+        // The app checking whether its coupon has been used. Only the install it belongs to can ask.
+        if (parts[0] === 'coupons' && parts.length === 2 && req.method === 'GET') {
+          const pass = await loadPass(normalizeSerial(parts[1]));
+          const installId = req.headers['x-install-id'] ?? '';
+          if (!pass?.coupon || !installId || !safeEqual(installId, pass.record.installId)) return json(res, 404, { error: 'No such coupon.' });
+          return json(res, 200, couponJson(pass));
+        }
+      } catch (error) {
+        if (error instanceof HttpError) return json(res, error.status, { error: error.message });
+        throw error;
+      }
+
       if (parts[0] === 'r') {
         if (parts.length === 1) {
           const typed = url.searchParams.get('code');
@@ -300,6 +401,10 @@ export function createApp({ config, store, sign, push, images, now = () => Date.
         if (!serial || parts.length > 2) return html(res, 404, notFoundPage());
         if (req.method === 'GET') return await redeemView(res, serial);
         if (req.method === 'POST') return await redeem(req, res, serial, ip);
+      }
+      if (path === '/shop') {
+        if (req.method === 'GET') return html(res, 200, shopLoginPage());
+        if (req.method === 'POST') return await shopStats(req, res, ip);
       }
       if (parts[0] === 'passkit' && parts[1] === 'v1') return await passkit(req, res, parts.slice(1), url);
       send(res, 404, 'Not found');
