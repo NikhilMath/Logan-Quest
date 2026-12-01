@@ -77,18 +77,6 @@ enum CouponServer {
         return try? decoder.decode(Code.self, from: data)
     }
 
-    /// Asks whether the code has been used yet.
-    static func refresh(_ code: Code, for coupon: Coupon, in quest: Quest) async throws -> Code {
-        guard let server else { throw Failure(errorDescription: "Coupons aren't set up yet.") }
-        var request = URLRequest(url: server.appending(path: "coupons/\(code.code)"))
-        request.timeoutInterval = 20
-        request.setValue(installID, forHTTPHeaderField: "X-Install-Id")
-        let data = try await send(request)
-        let fresh = try decoder.decode(Code.self, from: data)
-        save(fresh, for: coupon, in: quest)
-        return fresh
-    }
-
     /// This install's coupon as an Apple Wallet pass. Same code as `code(for:in:)`.
     static func pass(for coupon: Coupon, in quest: Quest) async throws -> PKPass {
         let data = try await post("passes", coupon: coupon, quest: quest)

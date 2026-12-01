@@ -84,11 +84,9 @@ struct CouponRedeemSection: View {
         defer { isLoading = false }
         if code == nil { code = CouponServer.savedCode(for: coupon, in: quest) }
         do {
-            if let code {
-                self.code = try await CouponServer.refresh(code, for: coupon, in: quest)
-            } else {
-                code = try await CouponServer.code(for: coupon, in: quest)
-            }
+            // Always ask: the server returns the same code, now marked used if a shop redeemed
+            // it, or a fresh one if the quest's coupon has moved to a new campaign.
+            code = try await CouponServer.code(for: coupon, in: quest)
             failure = nil
         } catch {
             // A saved code still works offline; only say something when there's nothing to show.
