@@ -201,7 +201,10 @@ and its badges with just the ones those finds earn).
 Deleting the app from a simulator doesn't clear its progress, badges or sign-in (the keychain keeps
 them): use `-LQFound 0` and the Sign Out button instead. Add `-LQDifficulty easy`, `medium` or
 `hard` to pick Downtown Logan's difficulty first (it stays picked); `-LQFound` counts along that
-difficulty's route, or Easy's while that difficulty is coming soon. Check layout changes on the **iPhone Duo** simulator too, if this Xcode has
+difficulty's route, or Easy's while that difficulty is coming soon. For the Apple Wallet button,
+add `-LQSampleCoupon YES` (the prize box holds a made-up coupon), `-LQPassServer
+http://127.0.0.1:3000` (the local pass server from `cd PassServer && npm run dev`) and, to press
+the button by itself, `-LQTapWallet YES`. Check layout changes on the **iPhone Duo** simulator too, if this Xcode has
 one, in both orientations.
 
 To unlock a stop without its real answer, type `Nikhil` (any capitalization). That works in Xcode and TestFlight builds
@@ -282,7 +285,15 @@ once approved). For the next version:
   wording): make the `prize` a `.coupon(Coupon(…))` with its `business` and `offer`, `terms` and last day, in the `prize` in
   `Quest.swift` (and its `title` and `detail`), make the same changes in
   `Partners/make_coupon.py`, then redraw the pitch coupon:
-  `python3 Partners/make_coupon.py Partners/coupon.png`.
+  `python3 Partners/make_coupon.py Partners/coupon.png`. For **Add to Apple Wallet**, also set the
+  pass server's `COUPONS` setting on Vercel to the same business, offer and last day, and the
+  shop's PIN in `SHOP_PINS` (`PassServer/README.md` has the steps). The server refuses a coupon
+  that doesn't match.
+- **Apple Wallet coupons:** `PassServer` is the server that signs Wallet passes and lets shop
+  staff redeem them once. `LoganQuest/WalletPass.swift` holds its address
+  (`productionServer`; the button stays hidden while it's `nil`). Its tests run with
+  `cd PassServer && npm install && npm test`. Its certificate, key and shop PINs live only in
+  Vercel's settings: never commit them.
 - **Redraw the icon:** edit `Tools/icon/make_icon.py`, then run the two commands in its
   docstring (the second copies it into the `Logo` image set used by the home-screen header).
 - **Redraw the TestFlight QR code** for a different link (it checks the new image scans):
